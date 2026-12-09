@@ -79,11 +79,11 @@ test("fillInternalSecrets generates DB passwords and public-login admin password
   }
 });
 
-test("fillInternalSecrets skips AISTOR keys", () => {
-  const { text } = fillInternalSecrets("AISTOR_ROOT_PASSWORD=\nIDENTITY_DB_PASSWORD=\n", {
+test("fillInternalSecrets skips LOGTO_M2M keys", () => {
+  const { text } = fillInternalSecrets("LOGTO_M2M_CLIENT_SECRET=\nIDENTITY_DB_PASSWORD=\n", {
     generate: () => "x",
   });
-  assert.match(text, /AISTOR_ROOT_PASSWORD=$/m);
+  assert.match(text, /LOGTO_M2M_CLIENT_SECRET=$/m);
   assert.match(text, /IDENTITY_DB_PASSWORD=x/);
 });
 

@@ -4,9 +4,7 @@ import {
   parseDotEnv,
 } from "../init-scenario-env.mjs";
 import {
-  assertObjectStorageRemotePreflight,
   hostedComposeBuildRefusal,
-  objectStorageProfileRequested,
   probeUrls,
   publicBaseUrl,
   renderControlPlaneEnv,
@@ -90,35 +88,6 @@ test("probeUrls expose control-plane contracts on the public host", () => {
   );
   assert.equal(urls.find((item) => item.name === "entitlement-ready").url, "http://192.168.64.3:3040/ready");
   assert.equal(urls.find((item) => item.name === "control-console-health").url, "http://192.168.64.3:3050/health");
-});
-
-test("object-storage profile stays off unless explicitly enabled", () => {
-  assert.equal(objectStorageProfileRequested({}), false);
-  assert.equal(objectStorageProfileRequested({ OBJECT_STORAGE_ENABLED: "0" }), false);
-  assert.equal(objectStorageProfileRequested({ OBJECT_STORAGE_ENABLED: "1" }), true);
-  const skipped = assertObjectStorageRemotePreflight({ OBJECT_STORAGE_ENABLED: "0" });
-  assert.equal(skipped.ok, true);
-  assert.throws(
-    () => assertObjectStorageRemotePreflight({ OBJECT_STORAGE_ENABLED: "1" }),
-    /license, pinned AIStor image, root, and per-product secrets/,
-  );
-});
-
-test("renderControlPlaneEnv does not invent AIStor root or product secrets", () => {
-  const withStorage = `${example}
-OBJECT_STORAGE_ENABLED=0
-AISTOR_ROOT_USER=
-AISTOR_ROOT_PASSWORD=
-AISTOR_DATALUMINARY_ACCESS_KEY=
-`;
-  const text = renderControlPlaneEnv(withStorage, {
-    publicHost: "192.168.64.3",
-    generateSecret: () => "sec",
-  });
-  const env = parseDotEnv(text);
-  assert.equal(env.OBJECT_STORAGE_ENABLED, "0");
-  assert.equal(env.AISTOR_ROOT_PASSWORD, "");
-  assert.equal(env.AISTOR_DATALUMINARY_ACCESS_KEY, "");
 });
 
 test("hosted compose build is refused on GitHub Actions unless packing", () => {

@@ -226,7 +226,8 @@
       "merchantToken": "商户 Token（可选，用于退款）",
       "privateKey": "签名私钥（可选，用于退款）",
       "polarProductId": "产品 UUID",
-      "priceId": "价格 id（pri_…）"
+      "priceId": "价格 id（pri_…）",
+      "productIdBySkuJson": "SKU → Creem 商品映射（JSON）"
     },
     "capabilities": {
       "checkout": "结账",
@@ -321,7 +322,7 @@
       "okx_onchain": "OKX 链上收银台。填写 API Key、Secret、Passphrase、收款地址、网络，以及本支付服务的公网 HTTPS 地址。",
       "bitpay": "BitPay 账单。填写 POS Token 和 HTTPS 通知地址。退款还需要商户 Token 和签名私钥。",
       "doerflow_credit": "DoerFlow 稳定币账本。填写 Service Key、Webhook 密钥、商户账户和链 id。中国大陆买家不可用。",
-      "creem": "Creem 作为记录商户代收并计税。填写 API Key、Webhook 密钥和 Creem 产品 id。",
+      "creem": "Creem 作为记录商户含税收款。填写 API Key、Webhook 密钥、默认商品 id，可选 SKU→prod JSON 映射。",
       "polar": "Polar 记录商户。填写组织访问令牌、Webhook 密钥和 Polar 产品 UUID。",
       "paddle": "Paddle Billing 记录商户。填写 API Key、Webhook 密钥和价格 id（pri_）。",
       "manual": "不需要支付密钥。写下买家看到的线下付款说明，测试通过后再启用。每笔由运营确认。",

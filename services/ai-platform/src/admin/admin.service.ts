@@ -207,6 +207,52 @@ export class AdminService {
     };
   }
 
+  async usageEvents(input: {
+    subjectId: string;
+    productCode: string | null;
+    limit: number;
+  }): Promise<{
+    items: Array<{
+      id: string;
+      productCode: string;
+      feature: string | null;
+      purpose: string | null;
+      model: string;
+      billed: string;
+      status: string | null;
+      at: string | null;
+      chargedMicro: number;
+    }>;
+  }> {
+    const subjectId = input.subjectId.trim();
+    if (!subjectId || subjectId.length > 128) {
+      throw new AiPlatformException("VALIDATION_ERROR", 400, "subjectId is required");
+    }
+    const rows = rowsOf(
+      await this.dataSource.query(
+        `SELECT id, product_code, feature, purpose, model, billed, status, at, charged_micro
+         FROM ai_usage_events
+         WHERE subject_id = $1 AND ($2::varchar IS NULL OR product_code = $2)
+         ORDER BY at DESC
+         LIMIT $3`,
+        [subjectId, input.productCode, input.limit],
+      ),
+    );
+    return {
+      items: rows.map((row) => ({
+        id: String(row.id),
+        productCode: String(row.product_code ?? ""),
+        feature: row.feature == null ? null : String(row.feature),
+        purpose: row.purpose == null ? null : String(row.purpose),
+        model: String(row.model ?? ""),
+        billed: String(row.billed ?? ""),
+        status: row.status == null ? null : String(row.status),
+        at: asIso(row.at),
+        chargedMicro: microToNumber(BigInt(String(row.charged_micro ?? 0))),
+      })),
+    };
+  }
+
   async rateCards(): Promise<{
     versions: Array<{
       id: string;

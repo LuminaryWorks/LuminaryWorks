@@ -16,6 +16,7 @@ import {
   assertBitpayCredentials,
   assertCoinbaseCommerceCredentials,
   assertCreemCredentials,
+  resolveCreemProductId,
   assertOkxOnchainCredentials,
   assertPaddleCredentials,
   assertPaypalCredentials,
@@ -243,5 +244,40 @@ describe("payment credential envelope", () => {
         privateKey: "11".repeat(32),
       }).privateKey,
     ).toHaveLength(64);
+  });
+});
+
+describe("creem productIdBySkuJson", () => {
+  it("resolves mapped Creem product ids and falls back to default", () => {
+    const creds = assertCreemCredentials({
+      apiKey: "creem_test_fixtureapikeyvalue",
+      webhookSecret: "creem_whsec_fixture_secret",
+      productId: "prod_fixtureProduct01",
+      productIdBySkuJson: JSON.stringify({
+        "dataluminary.pro.month.USD": "prod_fixtureProductDl",
+        "blockyedu.pro.month.USD": "prod_fixtureProductBe",
+      }),
+    });
+    expect(resolveCreemProductId(creds, "dataluminary.pro.month.USD")).toBe(
+      "prod_fixtureProductDl",
+    );
+    expect(resolveCreemProductId(creds, "blockyedu.pro.month.USD")).toBe(
+      "prod_fixtureProductBe",
+    );
+    expect(resolveCreemProductId(creds, "vistaremote.pro.month.USD")).toBe(
+      "prod_fixtureProduct01",
+    );
+    expect(resolveCreemProductId(creds, null)).toBe("prod_fixtureProduct01");
+  });
+
+  it("rejects invalid productIdBySkuJson", () => {
+    expect(() =>
+      assertCreemCredentials({
+        apiKey: "creem_test_fixtureapikeyvalue",
+        webhookSecret: "creem_whsec_fixture_secret",
+        productId: "prod_fixtureProduct01",
+        productIdBySkuJson: '{"bad":"not_a_prod"}',
+      }),
+    ).toThrow(EntitlementException);
   });
 });

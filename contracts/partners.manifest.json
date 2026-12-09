@@ -273,7 +273,7 @@
       "legalPrivacyUrl": "https://vistacast.dev/legal/privacy",
       "supportEmail": null,
       "statusPageUrl": null,
-      "sellable": false,
+      "sellable": true,
       "status": "active"
     },
     {
@@ -417,7 +417,7 @@
       "legalPrivacyUrl": "https://syncrobrain.com/legal/privacy",
       "supportEmail": null,
       "statusPageUrl": null,
-      "sellable": false,
+      "sellable": true,
       "status": "active"
     }
   ]

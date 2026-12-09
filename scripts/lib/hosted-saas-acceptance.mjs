@@ -63,9 +63,9 @@ export function checkHostedSaasAcceptance(root = defaultRepoRoot()) {
     }
   }
 
-  const overlay = read(root, "deploy/compose/control-plane.object-storage.yaml");
-  if (!overlay.text) {
-    issues.push(issue("error", "missing_file", "control-plane.object-storage.yaml", "Object-storage overlay is missing"));
+  const mediaFiles = read(root, "deploy/media-files/README.md");
+  if (!mediaFiles.text) {
+    issues.push(issue("error", "missing_file", "media-files/README.md", "Media-files recipe is missing"));
   }
 
   const envExample = read(root, "deploy/env/control-plane.env.example");
@@ -97,11 +97,11 @@ export function checkHostedSaasAcceptance(root = defaultRepoRoot()) {
   if (!seed.text) {
     issues.push(issue("error", "missing_file", "seed-catalog.ts", "Catalog seed is missing"));
   } else {
-    if (!/code:\s*"vistacast"[\s\S]{0,200}sellable:\s*false/.test(seed.text)) {
-      issues.push(issue("error", "vistacast_sellable", "seed-catalog.ts", "VistaCast must stay sellable=false"));
+    if (!/code:\s*"vistacast"[\s\S]{0,240}trialPolicy:\s*"disabled"[\s\S]{0,80}sellable:\s*true/.test(seed.text)) {
+      issues.push(issue("error", "vistacast_sellable", "seed-catalog.ts", "VistaCast membership must be sellable with Trial disabled"));
     }
-    if (!/code:\s*"syncrobrain"[\s\S]{0,200}sellable:\s*false/.test(seed.text)) {
-      issues.push(issue("error", "syncrobrain_sellable", "seed-catalog.ts", "SyncroBrain must stay sellable=false"));
+    if (!/code:\s*"syncrobrain"[\s\S]{0,240}trialPolicy:\s*"disabled"[\s\S]{0,80}sellable:\s*true/.test(seed.text)) {
+      issues.push(issue("error", "syncrobrain_sellable", "seed-catalog.ts", "SyncroBrain membership must be sellable with Trial disabled"));
     }
   }
 
@@ -121,10 +121,15 @@ export function checkHostedSaasAcceptance(root = defaultRepoRoot()) {
   if (!hosted.text) {
     issues.push(issue("error", "missing_file", "deploy/HOSTED-SAAS.md", "Single-VPS go-live checklist is missing"));
   } else {
-    for (const needle of ["TLS", "MinIO", "Doris", "webhook", "Trial", "回滚", "trusted"]) {
+    for (const needle of ["TLS", "Doris", "webhook", "Trial", "回滚", "trusted"]) {
       if (!hosted.text.includes(needle) && !(needle === "trusted" && /可信代理|Trusted/.test(hosted.text))) {
         issues.push(issue("error", "hosted_checklist_gap", "HOSTED-SAAS.md", `Checklist is missing ${needle}`));
       }
+    }
+    if (!/media-files|OBJECT_STORAGE_DATA_DIR|静态|directory/i.test(hosted.text)) {
+      issues.push(
+        issue("error", "hosted_checklist_gap", "HOSTED-SAAS.md", "Checklist must mention media-files / DATA_DIR"),
+      );
     }
     assertNoMojibake(hosted.text, "deploy/HOSTED-SAAS.md", issues);
   }
@@ -132,9 +137,9 @@ export function checkHostedSaasAcceptance(root = defaultRepoRoot()) {
     issues.push(issue("warning", "handbook_link", "HANDBOOK.md", "Handbook should link the Hosted SaaS checklist"));
   }
 
-  const watermark = read(root, "scripts/lib/object-storage.mjs");
-  if (watermark.text && (!watermark.text.includes("70") || !/80/.test(watermark.text) || !/90/.test(watermark.text))) {
-    issues.push(issue("error", "watermark_missing", "object-storage.mjs", "70/80/90 watermarks must remain"));
+  const watermark = read(root, "scripts/media-files-status.mjs");
+  if (!watermark.text || !watermark.text.includes("70") || !/80/.test(watermark.text) || !/90/.test(watermark.text)) {
+    issues.push(issue("error", "watermark_missing", "media-files-status.mjs", "70/80/90 watermarks must remain"));
   }
 
   return { issues };

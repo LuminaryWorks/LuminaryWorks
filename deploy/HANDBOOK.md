@@ -101,7 +101,7 @@ Hosted SaaS 若启用对象存储，另计 **120 GiB** 对象数据卷硬预�
 
 `pack:hk-test` 与 `pack:luminaryworks` 是同一条源码 kit。`pack:control-plane` / `pack:products` 是离线镜像路径的子集（控制面一份，或六个产品各一份）。
 
-**对象存储两条路径都不打进镜像。** AIStor Free **禁止**再分发二进制或许可证。控制面包可能附带 overlay YAML 与说明，但 **不会** `docker save` `quay.io/minio/aistor/*`，也 **不会**放入 `minio.license`。客户须自行下载并接受许可证，或提供自有 MinIO 兼容 endpoint。旧 `minio/minio` 社区版已停止维护，禁止使用。
+**媒体文件不跑 MinIO/AIStor。** 早期权威面是主机目录 + 静态 `PUBLIC_ENDPOINT`（见 [`media-files/README.md`](media-files/README.md)）。离线包 **不得**内嵌 AIStor 二进制（历史许可证约束仍有效）。
 
 ### 4.1 首次安装源码包（有网、主机已有 Docker）
 
@@ -460,27 +460,23 @@ SaaS：
 | [`remote/README.md`](remote/README.md) | SSH / GitHub Actions |
 | [`scenarios/agent-commerce/README.md`](scenarios/agent-commerce/README.md) | 组合编排细节 |
 | [`scenarios/smart-site/README.md`](scenarios/smart-site/README.md) | 上层闭环 |
-| [`HOSTED-SAAS.md`](HOSTED-SAAS.md) | 单 VPS 公网验收：TLS、支付回调、MinIO 水位、Doris Pilot、Trial 清理、回滚 |
+| [`HOSTED-SAAS.md`](HOSTED-SAAS.md) | 单 VPS 公网验收：TLS、支付回调、媒体目录水位、Doris Pilot、Trial 清理、回滚 |
 | [`site.example.json`](site.example.json) | 勾选产品与课包（无密钥）；`pnpm site:check` |
-| [`object-storage/README.md`](object-storage/README.md) | AIStor Free 对象存储、CDN、水位、迁移 |
+| [`media-files/README.md`](media-files/README.md) | 本地目录媒体、静态入口、迁 S3 说明 |
 
 ---
 
-## 13. 对象存储（Hosted SaaS · AIStor Free）
+## 13. 媒体文件（本地目录 + 静态路径）
 
-权威决策：[spec/decisions/2026-09-storage-doris-payment.md](../spec/decisions/2026-09-storage-doris-payment.md)。控制面 overlay 在本仓；产品仓用各自的 S3-compatible 适配器（不依赖未发布的 `@luminaryworks/object-storage`）。
+权威决策：[spec/decisions/2026-09-storage-doris-payment.md](../spec/decisions/2026-09-storage-doris-payment.md) §0（D-STOR-1'/2'/3'）。
 
-- 官方镜像 `quay.io/minio/aistor/minio`，必须 **RELEASE 或 digest 固定**，禁止 `latest`，禁止旧 `minio/minio` CE。
-- 单节点 standalone，许可证文件由运营方自行获取并 bind-mount；**无 HA / 无 SLA**。
-- API 与 Console 默认只绑 `127.0.0.1`。产品走 Compose DNS `http://object-storage:9000`，各用各的 access key，**禁止**把 root 写进产品 env。
-- 硬上限：各 bucket 的 AIStor `quota set --hard`，默认可配且合计 **≤ 120 GiB**（录像桶偏大）。配额命令失败则 bootstrap **失败**，不是警告。
-- 宿主水位是第二道门（70/80/90%）。`df` 打在 Docker named volume 上时，常常量到的是 **整块 Docker 盘**，不是对象用量；不要把它当成配额。产品 `trial.purge` 仍是清理权威。
-- 迁独立节点：停写 → 校验复制（checksum copy）→ 切换 endpoint → 回滚窗口。Free 档没有站点复制。
-
-启用前：
+- 布局：`{OBJECT_STORAGE_DATA_DIR}/{bucket}/{key}`；公开读 `{OBJECT_STORAGE_PUBLIC_ENDPOINT}/{bucket}/{key}`。
+- 产品各自实现 filesystem adapter；**不**默认启动 MinIO/AIStor。
+- 磁盘水位约 120 GiB；`node scripts/media-files-status.mjs`。CDN/静态网关不减少冷数据占用。
+- 日后迁 S3：同步目录、保持对象键，只换 `PUBLIC_ENDPOINT`。
 
 ```bash
-node scripts/preflight-object-storage.mjs
+node scripts/media-files-status.mjs --data-path /var/lib/luminary/object-storage
 ```
 
-缺许可证、未固定镜像、缺 root 或产品密钥时，预检与 Compose 会明确失败。机器可读水位：`node scripts/object-storage-status.mjs`。CDN / Caddy 示例见 [`object-storage/Caddyfile.example`](object-storage/Caddyfile.example)。
+Caddy 示例：[`media-files/Caddyfile.example`](media-files/Caddyfile.example)。

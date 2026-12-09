@@ -19,6 +19,7 @@ import { CatalogService } from "../catalog/catalog.service";
 import type { PaymentAdapter } from "../payments/payment-adapter";
 import { PAYMENT_ADAPTERS } from "../payments/payment-adapter";
 import { PaymentsService } from "../payments/payments.service";
+import { type LearnerOrder, toLearnerOrder } from "./learner-order";
 import { fulfillPaidOrderTx } from "./order-fulfillment";
 
 @Injectable()
@@ -75,6 +76,12 @@ export class OrdersService {
       throw new EntitlementException(
         "PAYMENT_OFFERING_INVALID",
         "Zero-price quota packs cannot be ordered",
+      );
+    }
+    if (pack && !pack.sellable) {
+      throw new EntitlementException(
+        "PAYMENT_OFFERING_INVALID",
+        "Voice packs are no longer sold; buy an AI credit pack",
       );
     }
 
@@ -157,7 +164,9 @@ export class OrdersService {
     const product = await this.requireProduct(offering.productCode);
     this.assertProductCommerceOpen(product);
     this.assertProductSellable(product);
-    await assertTrialPlanAllowed(this.products, offering.productCode, offering.planCode);
+    if (offering.planCode) {
+      await assertTrialPlanAllowed(this.products, offering.productCode, offering.planCode);
+    }
 
     if (input.bundleSku) {
       const bundle = await this.bundles.findOne({
@@ -195,6 +204,8 @@ export class OrdersService {
         kind: "offering",
         offeringId: offering.id,
         offeringSku: offering.sku,
+        offeringKind: offering.kind ?? "subscription",
+        resourceRef: offering.resourceRef ?? null,
         catalogRevisionId: offering.revisionId,
         interval: offering.interval,
         amountMinor: offering.amountMinor,
@@ -219,6 +230,36 @@ export class OrdersService {
       throw new EntitlementException("FORBIDDEN", "Cannot read an order owned by another subject");
     }
     return order;
+  }
+
+  async listOwnedOrders(input: {
+    subjectId: string;
+    productCode?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<{ items: LearnerOrder[]; page: number; pageSize: number; total: number }> {
+    const subjectId = input.subjectId?.trim() ?? "";
+    if (!subjectId) {
+      throw new EntitlementException("FORBIDDEN", "Cannot list orders without a subject");
+    }
+    const page = Math.max(1, Number(input.page) || 1);
+    const pageSize = Math.min(50, Math.max(1, Number(input.pageSize) || 20));
+    const qb = this.orders
+      .createQueryBuilder("o")
+      .where("o.subjectId = :subjectId", { subjectId })
+      .orderBy("o.createdAt", "DESC");
+    const productCode = input.productCode?.trim();
+    if (productCode) {
+      if (productCode.length > 64) {
+        throw new EntitlementException("VALIDATION_ERROR", "productCode is too long");
+      }
+      qb.andWhere("o.productCode = :productCode", { productCode });
+    }
+    const [rows, total] = await qb
+      .skip((page - 1) * pageSize)
+      .take(pageSize)
+      .getManyAndCount();
+    return { items: rows.map(toLearnerOrder), page, pageSize, total };
   }
 
   async payOrder(

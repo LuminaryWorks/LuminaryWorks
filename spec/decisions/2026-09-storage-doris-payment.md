@@ -1,9 +1,33 @@
 # ADR：对象存储、Doris Pilot 与支付地域（2026-09）
 
-> **状态**：Accepted · **决策日**：2026-09-07 · **工作包**：决策冻结（不改运行时代码）  
-> **权威落地**：[subscription-and-entitlement.md](../subscription-and-entitlement.md) · [payment-platform.md](../payment-platform.md) · [legal/](../legal/README.md) · [products/index.md](../products/index.md)
+> **状态**：Partially superseded · **决策日**：2026-09-07 · **修订**：2026-12-06（D-STOR 改本地目录）  
+> **权威落地**：[subscription-and-entitlement.md](../subscription-and-entitlement.md) · [payment-platform.md](../payment-platform.md) · [legal/](../legal/README.md) · [products/index.md](../products/index.md) · [deploy/media-files/README.md](../../deploy/media-files/README.md)
 
 本文是架构与 AI 决策记录。许可证事实以官方文本为准；本文是工程约束，不是法律意见。
+
+## 0. Supersede（2026-12-06）· D-STOR 本地目录权威
+
+下列存储决策 **取代** 下文 §2 中的 D-STOR-1 / D-STOR-2，并修订 D-STOR-3 的执行面：
+
+### D-STOR-1' · 早期权威面 = 主机文件系统目录
+
+对象字节落在 `{OBJECT_STORAGE_DATA_DIR}/{bucket}/{key}`。产品契约仍为 `put` / `get` / `delete` / `head` / `listPrefix`（实现为本地读写，**不**依赖 MinIO / AIStor 进程）。
+
+公开读 URL（普通文件）：`{OBJECT_STORAGE_PUBLIC_ENDPOINT}/{bucket}/{key}`，由 Caddy / nginx / APISIX 等静态托管。浏览器上传经产品 API（短时 token）写盘，**不再** S3 presign 直传对象 API。
+
+点播 / 私有录像继续走 media-gateway 签名播放；源站可读同一目录树（`MEDIA_ORIGIN_DIR` 或等价挂载）。
+
+### D-STOR-2' · 不再要求 AIStor / MinIO；允许日后公有云 S3 作静态源
+
+控制面与产品 lab **默认不启动** MinIO / AIStor。私有化 pack **不得**内嵌 AIStor 二进制（与历史许可证约束一致，且已无默认依赖）。
+
+日后迁 AWS S3（或其它对象桶）：保持 bucket 名与对象键，同步目录或改挂载，只替换 `OBJECT_STORAGE_PUBLIC_ENDPOINT`（及可选反代）。**允许**公有云 S3 作为后期权威或静态源；早期不以云桶为必需。
+
+### D-STOR-3' · CDN / 静态入口不减少冷数据磁盘占用
+
+CDN 或静态网关只降低回源带宽；磁盘水位按 `OBJECT_STORAGE_DATA_DIR`（或部署卷）计量。约 120 GB 硬预算与 70/80/90% 水位语义保留，执行面改为目录 `du`，不再依赖 `mc quota`。
+
+**历史段落**（下文 D-STOR-1/2/3 原文与 §5 AIStor 许可证表）保留为当时决策记录，**不再**作为实现权威。
 
 ## 1. 背景（Context）
 
@@ -89,13 +113,13 @@ Hosted SaaS：
 
 不存在永久 `free` / `planCode=free` 套餐。无有效会员的账号只能登录、查看账单与公共演示。
 
-适用产品（`trialPolicy=standard_7d`）提供一次性 7×24 小时 Pro Trial。DoerFlow 继续 `disabled`，本决策不改写既有权威规范。VistaCast / SyncroBrain 可进入中央目录配置，但在产品就绪前 **不可售**，也 **不发放 Trial**。
+适用产品（`trialPolicy=standard_7d`）提供一次性 7×24 小时 Pro Trial。DoerFlow 继续 `disabled`，本决策不改写既有权威规范。VistaCast / SyncroBrain 会员与 AI 点数包可售，**不发放 Trial**。
 
 ### D-TRIAL-2 · 到期立即阻断，异步永久清理
 
 `endsAt` 到达后权限同步失效（402）。中央 outbox 投递签名 `trial.purge`；物理删除异步开始。清理前再次确认不存在有效付费订阅。
 
-删除范围：该 Trial 产生的产品私有资源、同步任务 / 检查点、Doris 表、MinIO 对象与上传文件。
+删除范围：该 Trial 产生的产品私有资源、同步任务 / 检查点、Doris 表、对象目录中的文件与上传。
 
 **保留**：Logto 身份、订单、支付、审计、Trial 使用 / 兑换记录。
 
@@ -105,43 +129,42 @@ T-3 与 T-1 通知；持续展示倒计时与导出入口。用户对导出自�
 
 ## 3. 后果（Consequences）
 
-- Hosted SaaS 对象存储与同机应用争用磁盘 / IO；必须有水位与 Trial 配额，而不是假设 CDN 会「把冷数据带走」。
-- 私有化安装包、场景包、产品 pack **不得**内嵌 AIStor 二进制或暗示「开箱即含官方存储引擎」。文档必须写清客户自装或自带 endpoint。
+- Hosted / lab 媒体与同机应用争用磁盘 / IO；必须有水位与 Trial 配额，而不是假设 CDN 会「把冷数据带走」。
+- 早期不跑 MinIO/AIStor，降低本机内存占用；公开读靠静态路径，便于日后只换 `PUBLIC_ENDPOINT` 迁 S3。
+- 私有化 pack **不得**内嵌 AIStor 二进制（即便已非默认依赖）。
 - 共享 Doris 是演示，不是分析 SLA。产品文案与 DataView CTA 必须导向「联系管理员购买专属 Doris」，不得写成已上线的生产数仓。
 - 支付渠道代码内置 ≠ 运营启用。没有 live / sandbox 凭证的 provider 不得显示为 enabled。
-- Entitlement 种子目录与测试目前仍只含 `dataluminary` / `blockyedu` / `vistaremote` / `doerflow`。本决策允许 `vistacast` / `syncrobrain` 作为**可配置、默认不可售**的目录码；实现工作包再改种子，不得在本文件声称代码已同步。
+- Entitlement 种子目录包含 `vistacast` / `syncrobrain` 会员与共享 AI 点数包，`sellable=true`，`trialPolicy=disabled`。本决策不发放 Trial。
 - 法律文档是工程模板，上线前须由合格律师审阅。
 
 ## 4. 风险（Risks）
 
 | 风险 | 缓解 |
 |------|------|
-| AIStor Free 无 HA：单盘 / 单进程故障导致对象不可用 | 专用数据卷、备份 staging bucket、独立节点迁移出口；不承诺对象 SLA |
-| AIStor 许可证变更或终止免费商业使用权 | 固定版本 / 摘要；保留「客户自带 MinIO 兼容 endpoint」逃生舱；不把二进制打进私有包 |
-| 误把 AIStor 打进私有化 pack | 打包清单与手册显式排除；私有客户单独接受许可证 |
+| 单机目录无 HA：磁盘故障导致对象不可用 | 专用数据卷、`backup-staging` 目录、迁 S3 出口；不承诺对象 SLA |
+| 静态公开 URL 误暴露私有文件 | 普通公开媒体与 VOD 分离；VOD 只经 media-gateway 签名；私有附件走应用鉴权 |
+| 路径穿越写到 DATA_DIR 外 | adapter 强制 resolve + prefix 校验 |
 | 6 GB Doris OOM 拖垮同机控制面 | cgroup 硬限制；禁止停其他服务来让路；失败返回 `DORIS_DEMO_BUSY` |
 | GeoIP / CDN 头被伪造导致渠道绕过 | 只信任已配置的入站代理；加密渠道双重检查 billing country |
 | Trial 清理误删付费组织数据 | 清理键必须是 `trialRedemptionId` + owner；付款与清理互斥锁 |
 | 把「无套餐」写成 Free 档 | 规范禁止 `planCode=free`；UI 用升级 / 公共演示，不用 Free 会员 |
 
-## 5. 许可证事实（License facts）
+## 5. 历史：AIStor 许可证事实（archived）
 
-事实来源为 MinIO 公开文本，**不是**法律意见。实施前以 [AIStor Free Agreement](https://www.min.io/legal/aistor-free-agreement) 与 [AIStor license docs](https://docs.min.io/aistor/operations/licenses/) 原文核对。
+以下表记录 **2026-09** 当时对 AIStor Free 的工程解读，**2026-12 起默认栈不再依赖 AIStor**。若某客户仍自备 MinIO 兼容 endpoint，须自行核对 [AIStor Free Agreement](https://www.min.io/legal/aistor-free-agreement)。
 
-| 事实 | 工程含义 |
+| 事实 | 当时工程含义 |
 |------|----------|
 | 旧 `minio/minio` CE 已停止维护 | 禁止再用历史 `latest` 社区镜像作为生产对象存储 |
-| AIStor Free 允许 standalone 商业生产 | Hosted SaaS 单节点可用，但仅此拓扑 |
-| 禁止 distribute / sublicense / rent / lease / resell / redistribute | 私有化 pack **不得**转售或附带该二进制 |
-| 无 SLA / SLO | 对外必须披露单节点 Pilot，不得承诺存储可用性 |
-| Free 不含分布式、复制、tiering 等企业能力 | 独立 HA 存储节点需要客户自备合法许可证或自有 endpoint |
-| 客户须自行下载并接受协议 | 私有化：客户安装 / 接受，或提供 MinIO 兼容 endpoint |
+| AIStor Free 允许 standalone 商业生产 | 曾作为 Hosted 单节点选项 |
+| 禁止 distribute / sublicense / rent / lease / resell / redistribute | 私有化 pack **不得**转售或附带该二进制（仍有效） |
+| 无 SLA / SLO | 对外披露单节点 / 目录 Pilot，不得承诺存储可用性 |
 
 Apache Doris 官方最低参考（4.x 环境检查）：同机紧张部署约 FE 8 GB + BE 16 GB；生产 FE 建议 ≥ 16 GB。本方案合计 6 GB，故只能 Pilot。
 
 ## 6. 升级路径
 
-1. **存储**：同机 AIStor Free → 停写与校验复制 → 切换独立 MinIO 兼容 endpoint（客户自有许可证）。应用只改配置，不改 API。
+1. **存储**：本地 `{DATA_DIR}/{bucket}/{key}` + 静态 `PUBLIC_ENDPOINT` → 同步到公有云 S3（或其它桶）→ 切换 `PUBLIC_ENDPOINT` / 反代。对象键与桶名不变。
 2. **Doris**：保持 Pilot → 独立主机达到官方最低内存 → 可选多 BE / 副本；或开通 `analytical.dedicated_service`。
 3. **支付**：先落地 adapter、验签、对账；每个 provider 在取得凭证前保持 `enabled=false`。
 4. **售卖边界**：VistaCast / SyncroBrain 就绪并经显式决策后，才把 `sellable` 设为 true 并决定 `trialPolicy`。
@@ -153,4 +176,5 @@ Apache Doris 官方最低参考（4.x 环境检查）：同机紧张部署约 FE
 - [legal/README.md](../legal/README.md)
 - [products/index.md](../products/index.md)
 - [composable-deployment.md](../composable-deployment.md)
-- 官方：[AIStor Free Agreement](https://www.min.io/legal/aistor-free-agreement) · [Doris env-checking 4.x](https://doris.apache.org/docs/4.x/install/preparation/env-checking/)
+- [deploy/media-files/README.md](../../deploy/media-files/README.md)
+- 官方：[Doris env-checking 4.x](https://doris.apache.org/docs/4.x/install/preparation/env-checking/)

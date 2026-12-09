@@ -198,7 +198,7 @@ describe("DoerFlow integration entitlement catalog", () => {
     }
   });
 
-  it("places VistaCast and SyncroBrain in the catalog as unsellable and trial-disabled", () => {
+  it("sells VistaCast and SyncroBrain membership without a Trial", () => {
     expect(CATALOG.map((product) => product.code)).toEqual([
       "vistaremote",
       "blockyedu",
@@ -217,21 +217,23 @@ describe("DoerFlow integration entitlement catalog", () => {
     ]);
     const vistacast = CATALOG.find((row) => row.code === "vistacast");
     expect(vistacast?.trialPolicy).toBe("disabled");
-    expect(vistacast?.sellable).toBe(false);
+    expect(vistacast?.sellable).toBe(true);
     expect(vistacast?.plans.some((plan) => plan.code === "trial")).toBe(false);
     expect(vistacast?.plans.map((plan) => plan.code)).toEqual(["pro", "ultra", "enterprise"]);
     const syncrobrain = CATALOG.find((row) => row.code === "syncrobrain");
     expect(syncrobrain?.trialPolicy).toBe("disabled");
-    expect(syncrobrain?.sellable).toBe(false);
+    expect(syncrobrain?.sellable).toBe(true);
     expect(syncrobrain?.plans.some((plan) => plan.code === "trial")).toBe(false);
     expect(SAMPLE_BUNDLE.productCodes).toEqual(["dataluminary", "blockyedu", "vistaremote"]);
     expect(SAMPLE_BUNDLE.productCodes).not.toContain("vistacast");
     expect(SAMPLE_BUNDLE.productCodes).not.toContain("syncrobrain");
-    expect(SEED_OFFERINGS.some((row) => row.productCode === "vistacast")).toBe(false);
-    expect(SEED_OFFERINGS.some((row) => row.productCode === "syncrobrain")).toBe(false);
-    expect(SEED_OFFERINGS.every((row) => row.planCode === "pro" || row.planCode === "ultra")).toBe(
-      true,
-    );
+    expect(SEED_OFFERINGS.some((row) => row.sku === "vistacast.pro.month.CNY")).toBe(true);
+    expect(SEED_OFFERINGS.some((row) => row.sku === "syncrobrain.credits.1000")).toBe(true);
+    expect(
+      SEED_OFFERINGS.filter((row) => (row.kind ?? "subscription") === "subscription").every(
+        (row) => row.planCode === "pro" || row.planCode === "ultra",
+      ),
+    ).toBe(true);
     expect(vistacast?.features.some((row) => row.code === "broadcast.publish")).toBe(false);
     expect(vistacast?.features.some((row) => row.code === "camera.limit")).toBe(true);
     expect(syncrobrain?.features.some((row) => row.code === "session.host")).toBe(false);
@@ -276,15 +278,28 @@ describe("applyCatalog idempotency", () => {
     const doerflow = products.find((product) => product.code === "doerflow");
     expect(doerflow?.trialPolicy).toBe("disabled");
     expect(doerflow?.sellable).toBe(true);
-    expect(products.find((product) => product.code === "vistacast")?.sellable).toBe(false);
-    expect(products.find((product) => product.code === "syncrobrain")?.sellable).toBe(false);
+    expect(products.find((product) => product.code === "vistacast")?.sellable).toBe(true);
+    expect(products.find((product) => product.code === "syncrobrain")?.sellable).toBe(true);
 
     const offerings = ds.repos.get(OfferingEntity)?.items ?? [];
     expect(offerings).toHaveLength(SEED_OFFERINGS.length);
     expect(offerings.every((row) => row.active)).toBe(true);
-    expect(offerings.some((row) => row.productCode === "vistacast")).toBe(false);
-    expect(offerings.some((row) => row.productCode === "syncrobrain")).toBe(false);
-    expect(offerings.every((row) => row.planCode === "pro" || row.planCode === "ultra")).toBe(true);
+    expect(offerings.some((row) => row.productCode === "vistacast")).toBe(true);
+    expect(offerings.some((row) => row.productCode === "syncrobrain")).toBe(true);
+    expect(
+      offerings
+        .filter((row) => row.kind === "subscription" || row.kind == null)
+        .every((row) => row.planCode === "pro" || row.planCode === "ultra"),
+    ).toBe(true);
+    const creditPacks = offerings.filter((row) => row.kind === "ai_credit_pack");
+    expect(creditPacks).toHaveLength(35);
+    expect(creditPacks.filter((row) => row.productCode === "vistacast")).toHaveLength(7);
+    expect(creditPacks.filter((row) => row.productCode === "syncrobrain")).toHaveLength(7);
+    expect(creditPacks.filter((row) => row.productCode === "dataluminary")).toHaveLength(7);
+    expect(creditPacks.filter((row) => row.productCode === "vistaremote")).toHaveLength(7);
+    expect(
+      creditPacks.every((row) => row.planCode == null && row.interval === "once" && row.active),
+    ).toBe(true);
     expect(ds.repos.get(CatalogRevisionEntity)?.items).toHaveLength(1);
 
     const features = ds.repos.get(FeatureEntity)?.items ?? [];

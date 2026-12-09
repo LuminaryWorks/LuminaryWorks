@@ -15,7 +15,7 @@
 | 代码 | `@luminaryworks/media-player`、打包与分片 P2P loader 可发布为库 | 可依赖或复制同一套库；自建入口、信令与桶凭证 |
 | 合规 | 教育/自有片；运营商责任在 LW 主体 | UGC 与娱乐内容（含非 UGC 自有片）责任在 EntFunHub；与 LW **彻底切开** |
 
-对象存储进程可以与 EntFunHub **同机共用一台 MinIO/AIStor**（分桶、分 access key、禁止跨读）。试用推荐独立 compose：`deployment/object-storage`（工程名 `lw-object-storage`），不挂在 control-plane / 产品栈里。共用磁盘与进程 ≠ 共用本网关。EntFunHub **不是**本网关租户。
+媒体文件可与 EntFunHub **同机共用一个数据根目录**（分 bucket 子目录、禁止跨读）。权威面为本地目录 + 静态 `PUBLIC_ENDPOINT`（见 ADR D-STOR-1'）；**不**默认跑 MinIO/AIStor。共用磁盘 ≠ 共用本网关。EntFunHub **不是**本网关租户。
 
 分片 P2P：**两套织物**。BlockyEdu 用 `@luminaryworks/media-p2p` → `createLwPeerFetch`；EntFunHub / 极光用 `createEfhPeerFetch` 与自有信令。禁止共用 WebSocket 与 swarm。
 
@@ -27,7 +27,7 @@
 4. AES 密钥只在网关存储（`REDIS_URL` 设了则用 Redis，否则实验室文件库）。密钥文件不上传。**密钥与 m3u8 不进入跨用户 CDN 对象键缓存，也不进入 P2P。**
 5. 播放地址带 `exp`、`sid`、`sig`。默认 20 分钟。过期即失效。续期必须再次经过产品的登录与权限检查。
 6. 产品用 `Authorization: Bearer <MEDIA_GATEWAY_SERVICE_KEY>` 注册资产和签发会话。浏览器只持有短时播放 URL。
-7. **MinIO / 对象 API 永不暴露公网。** 公网入口只有网关（及受信任边缘）。签名只作用在 m3u8、分片、key 三类请求上。
+7. **点播源站与对象写 API 永不对浏览器直开。** 公网播放入口只有网关（及受信任边缘）。签名只作用在 m3u8、分片、key 三类请求上。普通公开媒体可用静态 `PUBLIC_ENDPOINT`；VOD 不得改为裸静态 URL。
 
 AES-128 阻止未授权拼接分片，不能阻止录屏。
 
@@ -57,15 +57,15 @@ hls/{assetId}/{variant}/{segment}.m4s
 
 清单由网关按会话现签，不把带密钥 URI 的静态清单长期放在桶里当唯一入口。桶里可以有打包时的原始清单，播放不直接使用它。
 
-### 4.1 本机 / OVH MinIO → 以后 Backblaze
+### 4.1 本机目录 → 以后公有云 S3 / 静态源
 
-环境只换 S3 兼容 `endpoint`、region、bucket、密钥。对象键保持不变。
+布局 `{OBJECT_STORAGE_DATA_DIR}/{bucket}/{key}`；对象键保持不变（`hls/{assetId}/…`）。
 
-- **本地开发**：回环或 compose 网络内的 MinIO/AIStor；`OBJECT_STORAGE_*` / 网关源站凭证指向它。
-- **OVH 试运营**：同一主机可跑**一台**对象存储进程；LW 只用 `blockyedu-media`（及平台桶）与专用 key。EntFunHub 若同机，只用 `efh-*` 与专用 key。端口只绑 `127.0.0.1`。
-- **以后**：endpoint 改为 Backblaze（或其它 S3）。网关与播放器代码不改。
+- **本地开发**：`MEDIA_ORIGIN_DIR`（或 `DATA_DIR` 下 VOD 桶子树）+ 网关 local-edge 读盘；无需 MinIO 进程。
+- **试运营**：同一主机数据卷；LW 用 `blockyedu-media` 等目录；EntFunHub 若同机只用 `efh-*` 子目录。静态入口与网关签名入口分离。
+- **以后**：同步目录到 S3（或其它桶）并改 `PUBLIC_ENDPOINT` / 边缘源站；网关与播放器对键的约定不改。
 
-试运营若边缘够不着回环 MinIO：CDN 回源到本机网关，网关验签后读 MinIO；切到公网可达的私有桶后，边缘再用服务端凭证直读。
+试运营若边缘够不着本机盘：CDN 回源到本机网关，网关验签后读 `MEDIA_ORIGIN_DIR`；切到公网可达的私有源后，边缘再用服务端凭证直读。
 
 ### 4.2 鉴权、CDN、P2P 同时成立
 

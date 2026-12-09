@@ -98,7 +98,13 @@ export interface BitpayCredentials {
 export interface CreemCredentials {
   apiKey: string;
   webhookSecret: string;
+  /** Default Creem catalog product (`prod_…`) when no SKU map hit. */
   productId: string;
+  /**
+   * Optional JSON object mapping Entitlement `offering.sku` → Creem `prod_…`.
+   * Stored as a string because provider credentials are `Record<string, string>`.
+   */
+  productIdBySkuJson?: string;
   successUrl?: string;
 }
 
@@ -612,9 +618,63 @@ export function assertCreemCredentials(credentials: GenericCredentials): CreemCr
       "creem productId must be the Creem catalog product id (prod_…)",
     );
   }
+  const productIdBySkuJson = optional(credentials, "productIdBySkuJson");
+  if (productIdBySkuJson) {
+    parseCreemProductIdBySku(productIdBySkuJson);
+  }
   const successUrl = optional(credentials, "successUrl");
   if (successUrl) assertHttpsUrl(successUrl, "successUrl");
-  return { apiKey, webhookSecret, productId, successUrl };
+  return { apiKey, webhookSecret, productId, productIdBySkuJson, successUrl };
+}
+
+/** Parse and validate optional Creem SKU → product id map (invoice line clarity). */
+export function parseCreemProductIdBySku(raw: string): Record<string, string> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new EntitlementException(
+      "VALIDATION_ERROR",
+      "creem productIdBySkuJson must be valid JSON object of sku → prod_…",
+    );
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new EntitlementException(
+      "VALIDATION_ERROR",
+      "creem productIdBySkuJson must be a JSON object",
+    );
+  }
+  const out: Record<string, string> = {};
+  for (const [sku, value] of Object.entries(parsed as Record<string, unknown>)) {
+    const key = sku.trim();
+    if (!key) {
+      throw new EntitlementException(
+        "VALIDATION_ERROR",
+        "creem productIdBySkuJson contains an empty sku",
+      );
+    }
+    if (typeof value !== "string" || !/^prod_[A-Za-z0-9]+$/.test(value)) {
+      throw new EntitlementException(
+        "VALIDATION_ERROR",
+        `creem productIdBySkuJson.${key} must be a Creem product id (prod_…)`,
+      );
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
+/** Resolve Creem `product_id` from default + optional per-offering SKU map. */
+export function resolveCreemProductId(
+  credentials: CreemCredentials,
+  offeringSku?: string | null,
+): string {
+  const sku = offeringSku?.trim();
+  if (sku && credentials.productIdBySkuJson) {
+    const mapped = parseCreemProductIdBySku(credentials.productIdBySkuJson)[sku];
+    if (mapped) return mapped;
+  }
+  return credentials.productId;
 }
 
 export function assertPolarCredentials(credentials: GenericCredentials): PolarCredentials {

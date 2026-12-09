@@ -226,7 +226,8 @@
       "merchantToken": "Merchant token (optional, for refunds)",
       "privateKey": "Signing key (optional, for refunds)",
       "polarProductId": "Product UUID",
-      "priceId": "Price id (pri_…)"
+      "priceId": "Price id (pri_…)",
+      "productIdBySkuJson": "SKU → Creem product map (JSON)"
     },
     "capabilities": {
       "checkout": "Checkout",
@@ -321,7 +322,7 @@
       "okx_onchain": "OKX on-chain checkout. API key, secret, passphrase, receiving address, network, and this service's public HTTPS URL.",
       "bitpay": "BitPay invoice. POS token and HTTPS notification URL. Refunds also need the merchant token and signing key.",
       "doerflow_credit": "DoerFlow stablecoin ledger. Service key, webhook secret, merchant account, and chain id. Hidden for buyers in mainland China.",
-      "creem": "Creem collects tax as merchant of record. API key, webhook secret, and Creem product id.",
+      "creem": "Creem collects tax as merchant of record. API key, webhook secret, default product id, optional SKU→prod map JSON.",
       "polar": "Polar merchant of record. Organization access token, webhook secret, and the Polar product UUID.",
       "paddle": "Paddle Billing merchant of record. API key, webhook secret, and the Paddle price id.",
       "manual": "No payment secret. Write the offline payment instructions, run the test, then enable. An operator confirms each payment.",

@@ -43,9 +43,9 @@ test("schema and the six-partner manifest agree with identity/apps.json", () => 
     dataluminary: true,
     blockyedu: true,
     doerflow: true,
-    vistacast: false,
+    vistacast: true,
     vistaremote: true,
-    syncrobrain: false,
+    syncrobrain: true,
   });
   const apps = readJson(paths.apps);
   const io = capture();

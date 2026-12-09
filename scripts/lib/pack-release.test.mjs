@@ -10,7 +10,11 @@ import {
   expandPackTargets,
   packName,
 } from "./pack-release.mjs";
-import { assertPackExcludesObjectStorage } from "./object-storage.mjs";
+
+function assertPackExcludesObjectStorage(images) {
+  const violations = (images || []).filter((image) => /minio|aistor/i.test(String(image || "")));
+  return { ok: violations.length === 0, violations };
+}
 
 test("packName is filesystem-safe", () => {
   assert.equal(

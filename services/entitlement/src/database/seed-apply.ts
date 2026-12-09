@@ -203,6 +203,8 @@ async function applySeedOfferings(
           currency: seed.currency,
           amountMinor: seed.amountMinor,
           market: seed.market,
+          kind: seed.kind ?? "subscription",
+          resourceRef: seed.resourceRef ?? null,
           active: seed.active,
           revisionId: published.id,
         }),
@@ -215,6 +217,8 @@ async function applySeedOfferings(
     row.currency = seed.currency;
     row.amountMinor = seed.amountMinor;
     row.market = seed.market;
+    row.kind = seed.kind ?? "subscription";
+    row.resourceRef = seed.resourceRef ?? null;
     row.active = seed.active;
     await offeringRows.save(row);
   }

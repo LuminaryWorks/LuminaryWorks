@@ -1,0 +1,15 @@
+# Static media origin — root is OBJECT_STORAGE_DATA_DIR
+# URL: https://media.example.com/{bucket}/{key}
+
+media.example.com {
+	root * /var/lib/luminary/object-storage
+	file_server
+	# Do not enable browse — listing would expose all keys
+	@denyListing path */
+	respond @denyListing 404
+	header {
+		X-Content-Type-Options nosniff
+		# Cache public decorative media; VOD must not use this vhost
+		Cache-Control "public, max-age=3600"
+	}
+}

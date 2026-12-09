@@ -37,6 +37,8 @@ export interface CreateCheckoutInput {
   currency: string;
   /** Payer subject (Logto sub). Required by doerflow_credit merchant charges. */
   subjectId?: string;
+  /** Entitlement offering SKU; used by MoR adapters for per-SKU product mapping. */
+  offeringSku?: string | null;
   returnUrl?: string | null;
   metadata?: Record<string, unknown>;
   config: ProviderConfig;

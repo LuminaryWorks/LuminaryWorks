@@ -12,6 +12,7 @@ import {
 import type {
   BillingInterval,
   BillingMarket,
+  OfferingKind,
   OfferingPlanCode,
 } from "../../common/catalog-pricing";
 import { CatalogRevisionEntity } from "./catalog-revision.entity";
@@ -30,8 +31,9 @@ export class OfferingEntity {
   @Column({ name: "product_code", type: "varchar", length: 64 })
   productCode!: string;
 
-  @Column({ name: "plan_code", type: "varchar", length: 32 })
-  planCode!: OfferingPlanCode;
+  /** Null for one-shot kinds such as course / packs. */
+  @Column({ name: "plan_code", type: "varchar", length: 32, nullable: true })
+  planCode!: OfferingPlanCode | null;
 
   @Column({ name: "billing_interval", type: "varchar", length: 16 })
   interval!: BillingInterval;
@@ -44,6 +46,13 @@ export class OfferingEntity {
 
   @Column({ type: "varchar", length: 16 })
   market!: BillingMarket;
+
+  @Column({ type: "varchar", length: 32, default: "subscription" })
+  kind!: OfferingKind;
+
+  /** Course id (or other resource) for kind=course fulfillment. */
+  @Column({ name: "resource_ref", type: "varchar", length: 128, nullable: true })
+  resourceRef!: string | null;
 
   @Column({ type: "boolean", default: true })
   active!: boolean;

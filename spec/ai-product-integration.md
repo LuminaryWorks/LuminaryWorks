@@ -71,7 +71,7 @@ DataLuminary MCP 属于产品协议面，不升级为中央 AI Platform 的通�
 
 - 设备、MQTT、规则引擎不迁出。
 - 事件可桥到 DataLuminary 数据集；LLM 摘要走中央平台。
-- Entitlement 若缺 `syncrobrain` productCode，先补目录再接线（**仅** AI 计量；`sellable` 仍为 false，不得因此发布 SyncroBrain ToC 价格或 Trial。跨产品 commerce 走 DoerFlow `integration.*`）。详见 [subscription-and-entitlement.md §3.2](./subscription-and-entitlement.md)。
+- Entitlement 若缺 `syncrobrain` productCode，先补目录再接线。会员与共享 AI 点数包可售，`trialPolicy` 保持 `disabled`，不发放 Trial。跨产品 commerce 走 DoerFlow `integration.*`。详见 [subscription-and-entitlement.md §3.2](./subscription-and-entitlement.md)。
 
 ## 7. DoerFlow
 

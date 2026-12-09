@@ -73,3 +73,20 @@ export function defaultWorkerId(): string {
   const host = process.env.HOSTNAME || process.env.COMPUTERNAME || "worker";
   return `${host}:${process.pid}`;
 }
+
+/**
+ * TypeORM `DataSource.query` for mutating Postgres statements often returns
+ * `[rows, rowCount]` instead of a bare row array. SELECT-style results stay
+ * `rows[]`. Normalize both shapes before mapping claim rows.
+ */
+export function rowsFromQueryResult<T = Record<string, unknown>>(result: unknown): T[] {
+  if (!Array.isArray(result)) return [];
+  if (
+    result.length === 2 &&
+    Array.isArray(result[0]) &&
+    typeof result[1] === "number"
+  ) {
+    return result[0] as T[];
+  }
+  return result as T[];
+}

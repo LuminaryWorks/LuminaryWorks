@@ -152,6 +152,23 @@ describe("ai platform operator admin", { concurrency: 1 }, () => {
     assert.equal(usage.json.summary.marginMicro, 2000);
     assert.equal(usage.json.groups[0].capability, "chat.text");
 
+    const events = await hit(
+      "GET",
+      "/v1/internal/admin/usage-events?subjectId=stu&productCode=blockyedu&limit=10",
+      { headers: internal() },
+    );
+    assert.equal(events.status, 200, events.text);
+    assert.equal(events.json.items.length, 1);
+    assert.equal(events.json.items[0].chargedMicro, 3000);
+    assert.equal(events.json.items[0].feature, "chat.text");
+    const other = await hit("GET", "/v1/internal/admin/usage-events?subjectId=someone-else", {
+      headers: internal(),
+    });
+    assert.equal(other.status, 200, other.text);
+    assert.equal(other.json.items.length, 0);
+    const missingSubject = await hit("GET", "/v1/internal/admin/usage-events", { headers: internal() });
+    assert.equal(missingSubject.status, 400);
+
     const published = await hit("POST", "/v1/internal/rate-cards", {
       headers: internal(),
       body: {

@@ -74,6 +74,78 @@ describe("creem MoR adapter", () => {
     expect(session.action).toMatchObject({ merchantOfRecord: true });
   });
 
+  it("accepts Creem test-mode checkout URLs under creem.io/test/checkout", async () => {
+    const adapter = new CreemPaymentAdapter(async () => {
+      return jsonResponse(
+        checkoutObject({
+          checkout_url:
+            "https://creem.io/test/checkout/prod_fixtureProduct01/ch_test_1",
+        }),
+      );
+    }, clock);
+    const session = await adapter.createCheckout({
+      orderId: "ord_test_host",
+      attemptId: "att_test_host",
+      amountCents: 1200,
+      currency: "USD",
+      returnUrl: "https://app.example.com/billing/return",
+      config,
+    });
+    expect(session.checkoutUrl).toContain("creem.io/test/checkout/");
+  });
+
+  it("maps offering SKU to a Creem product id when productIdBySkuJson is set", async () => {
+    const seen: { body?: string } = {};
+    const adapter = new CreemPaymentAdapter(async (_url, init) => {
+      seen.body = readBody(init?.body);
+      return jsonResponse(checkoutObject());
+    }, clock);
+    const mappedConfig = creemConfig({
+      credentials: {
+        ...config.credentials,
+        productIdBySkuJson: JSON.stringify({
+          "dataluminary.pro.month.USD": "prod_fixtureProductDl",
+          "blockyedu.pro.month.USD": "prod_fixtureProductBe",
+        }),
+      },
+    });
+    await adapter.createCheckout({
+      orderId: "ord_dl",
+      attemptId: "att_dl",
+      amountCents: 1200,
+      currency: "USD",
+      offeringSku: "dataluminary.pro.month.USD",
+      returnUrl: "https://app.example.com/billing/return",
+      config: mappedConfig,
+    });
+    expect(seen.body).toContain('"product_id":"prod_fixtureProductDl"');
+    expect(seen.body).toContain('"custom_price":1200');
+    expect(seen.body).toContain('"offeringSku":"dataluminary.pro.month.USD"');
+
+    await adapter.createCheckout({
+      orderId: "ord_be",
+      attemptId: "att_be",
+      amountCents: 1900,
+      currency: "USD",
+      offeringSku: "blockyedu.pro.month.USD",
+      returnUrl: "https://app.example.com/billing/return",
+      config: mappedConfig,
+    });
+    expect(seen.body).toContain('"product_id":"prod_fixtureProductBe"');
+    expect(seen.body).toContain('"custom_price":1900');
+
+    await adapter.createCheckout({
+      orderId: "ord_fallback",
+      attemptId: "att_fallback",
+      amountCents: 2400,
+      currency: "USD",
+      offeringSku: "vistaremote.pro.month.USD",
+      returnUrl: "https://app.example.com/billing/return",
+      config: mappedConfig,
+    });
+    expect(seen.body).toContain('"product_id":"prod_fixtureProduct01"');
+  });
+
   it("accepts a valid creem-signature and rejects tampered bodies", async () => {
     const adapter = new CreemPaymentAdapter(undefined, clock);
     const paid = signedEvent(

@@ -288,7 +288,7 @@ describe("planned gauge catalog", () => {
     for (const code of ["syncrobrain"] as const) {
       const { product, features } = byCode(code);
       expect(product.trialPolicy).toBe("disabled");
-      expect(product.sellable).toBe(false);
+      expect(product.sellable).toBe(true);
       expect(product.plans.some((plan) => plan.code === "trial")).toBe(false);
       const gauge = [...features.values()].find((feature) => feature.meteringMode === "gauge");
       expect(gauge?.kind).toBe("quota");

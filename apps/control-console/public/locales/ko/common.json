@@ -226,7 +226,8 @@
       "merchantToken": "가맹점 토큰 (선택, 환불용)",
       "privateKey": "서명 키 (선택, 환불용)",
       "polarProductId": "상품 UUID",
-      "priceId": "가격 id (pri_…)"
+      "priceId": "가격 id (pri_…)",
+      "productIdBySkuJson": "SKU → Creem 상품 맵(JSON)"
     },
     "capabilities": {
       "checkout": "점검",
@@ -321,7 +322,7 @@
       "okx_onchain": "OKX 온체인 결제입니다. API Key, Secret, Passphrase, 수취 주소, 네트워크, 이 서비스의 공개 HTTPS URL 을 입력합니다.",
       "bitpay": "BitPay 청구서입니다. POS 토큰과 HTTPS 알림 URL 을 입력합니다. 환불에는 가맹점 토큰과 서명 키도 필요합니다.",
       "doerflow_credit": "DoerFlow 스테이블코인 원장입니다. Service Key, Webhook 비밀, 가맹점 계정, 체인 id 를 입력합니다. 중국 본토 구매자에게는 숨깁니다.",
-      "creem": "Creem 은 기록상 판매자로 세금을 포함해 수납합니다. API Key, Webhook 비밀, 상품 id 를 입력합니다.",
+      "creem": "Creem 은 기록상 판매자로 세금을 포함해 수납합니다. API Key, Webhook 비밀, 기본 상품 id, 선택 SKU→prod JSON 을 입력합니다.",
       "polar": "Polar 기록상 판매자입니다. 조직 액세스 토큰, Webhook 비밀, 상품 UUID 를 입력합니다.",
       "paddle": "Paddle Billing 기록상 판매자입니다. API Key, Webhook 비밀, 가격 id(pri_)를 입력합니다.",
       "manual": "결제 비밀이 필요 없습니다. 구매자에게 보일 오프라인 안내를 적고, 테스트를 통과한 뒤 켭니다. 입금은 운영자가 확인합니다.",

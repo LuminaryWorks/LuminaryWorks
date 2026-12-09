@@ -41,14 +41,26 @@ export function buildCreateOrderBody(input: {
 }
 
 export function nextCheckoutAction(payResult: CommerceJson, orderId: string): CheckoutAction {
+  const attempt =
+    payResult.attempt && typeof payResult.attempt === "object"
+      ? (payResult.attempt as CommerceJson)
+      : null;
+  const payment =
+    payResult.payment && typeof payResult.payment === "object"
+      ? (payResult.payment as CommerceJson)
+      : null;
   const qr =
     (typeof payResult.qrPayload === "string" && payResult.qrPayload) ||
     (typeof payResult.qrCode === "string" && payResult.qrCode) ||
+    (typeof attempt?.qrPayload === "string" && attempt.qrPayload) ||
     "";
   if (qr) return { kind: "qr", qrPayload: qr };
   const url =
     (typeof payResult.checkoutUrl === "string" && payResult.checkoutUrl) ||
     (typeof payResult.redirectUrl === "string" && payResult.redirectUrl) ||
+    (typeof attempt?.checkoutUrl === "string" && attempt.checkoutUrl) ||
+    (typeof attempt?.redirectUrl === "string" && attempt.redirectUrl) ||
+    (typeof payment?.checkoutUrl === "string" && payment.checkoutUrl) ||
     "";
   if (url) return { kind: "redirect", url };
   const action = payResult.action;
@@ -66,12 +78,20 @@ export function nextCheckoutAction(payResult: CommerceJson, orderId: string): Ch
 
 export function sellableOfferings(
   items: Array<CommerceJson>,
-  interval: "month" | "year",
+  interval: "month" | "year" | "once",
 ): Array<CommerceJson> {
   return items.filter((item) => {
     const plan = String(item.planCode ?? item.plan ?? "");
+    const kind = String(item.kind ?? "");
     const itemInterval = String(item.interval ?? item.billingInterval ?? "");
+    const sku = String(item.sku ?? "");
     if (plan === "free" || plan === "none") return false;
+    if (interval === "once") {
+      return (
+        itemInterval === "once" &&
+        (kind === "course" || sku.includes(".course."))
+      );
+    }
     if (plan !== "pro" && plan !== "ultra") return false;
     return itemInterval === interval;
   });

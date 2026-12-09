@@ -221,6 +221,56 @@ describe("fulfillPaidOrderTx ai.credit.grant", () => {
     expect(saved.some((row) => row.features?.["ai.voice"]?.effect === "allow")).toBe(true);
   });
 
+  it("grants catalog points for an ai_credit_pack without a sku map", async () => {
+    const order = baseOrder({
+      id: "ord-credits",
+      offeringSku: "blockyedu.credits.1000",
+      currency: "CNY",
+      metadata: { kind: "offering", offeringKind: "ai_credit_pack" },
+    });
+    const { saved, manager } = harness(order);
+    const fulfilled = await fulfillPaidOrderTx(manager, order.id, "pay_credits", {
+      policy: { bySku: {}, microPerVoiceSecond: null },
+    });
+    expect(fulfilled?.status).toBe("fulfilled");
+    const payload = ofType(saved, "ai.credit.grant")[0]?.payload as AiCreditGrantPayload;
+    expect(payload).toMatchObject({
+      amountMicro: 1000 * 1_000_000,
+      currency: "CNY",
+      kind: "topup",
+      restrictTo: { productCodes: ["blockyedu"] },
+    });
+    expect(Date.parse(payload.expiresAt ?? "")).toBeGreaterThan(
+      Date.now() + 360 * 24 * 60 * 60 * 1000,
+    );
+  });
+
+  it("grants DataLuminary points from the shared ladder", async () => {
+    const order = baseOrder({
+      id: "ord-dl-credits",
+      productCode: "dataluminary",
+      offeringSku: "dataluminary.credits.3100",
+      currency: "CNY",
+      metadata: {
+        kind: "offering",
+        offeringKind: "ai_credit_pack",
+        resourceRef: "3100",
+      },
+    });
+    const { saved, manager } = harness(order);
+    const fulfilled = await fulfillPaidOrderTx(manager, order.id, "pay_dl", {
+      policy: { bySku: {}, microPerVoiceSecond: null },
+    });
+    expect(fulfilled?.status).toBe("fulfilled");
+    const payload = ofType(saved, "ai.credit.grant")[0]?.payload as AiCreditGrantPayload;
+    expect(payload).toMatchObject({
+      amountMicro: 3100 * 1_000_000,
+      currency: "CNY",
+      kind: "topup",
+      restrictTo: { productCodes: ["dataluminary"] },
+    });
+  });
+
   it("converts voice-pack seconds only when the rate is set, and the sku map wins", async () => {
     const order = baseOrder();
     const voice = harness(order);
@@ -298,9 +348,8 @@ describe("fulfillPaidOrderTx ai.credit.grant", () => {
       AI_CREDIT_MICRO_PER_VOICE_SECOND: "1000",
     });
     await fulfillPaidOrderTx(manager, order.id, "pay_partial", { policy });
-    expect((ofType(saved, "ai.credit.grant")[0]?.payload as { amountMicro: number }).amountMicro).toBe(
-      1_800_000,
-    );
+    const granted = ofType(saved, "ai.credit.grant")[0]?.payload as { amountMicro: number };
+    expect(granted.amountMicro).toBe(1_800_000);
 
     await enqueueAiCreditRevokePartial(manager, {
       orderId: order.id,
@@ -337,9 +386,11 @@ describe("fulfillPaidOrderTx ai.credit.grant", () => {
       netRefundedCents: 10_000,
       orderAmountCents: 10_000,
     });
-    expect(ofType(saved, "ai.credit.revoke").some((row) => (row.payload as { seal?: boolean })?.seal === true)).toBe(
-      true,
-    );
+    expect(
+      ofType(saved, "ai.credit.revoke").some(
+        (row) => (row.payload as { seal?: boolean })?.seal === true,
+      ),
+    ).toBe(true);
   });
 });
 

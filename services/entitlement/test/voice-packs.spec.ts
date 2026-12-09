@@ -15,5 +15,6 @@ describe("voice packs", () => {
     expect(Object.values(QUOTA_PACK_SKUS).every((item) => item.productCode === "blockyedu")).toBe(
       true,
     );
+    expect(Object.values(QUOTA_PACK_SKUS).every((item) => item.sellable === false)).toBe(true);
   });
 });

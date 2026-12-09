@@ -183,7 +183,7 @@ export function promoteExampleFilesToLive(root) {
   return promoted;
 }
 
-const SKIP_AUTO_SECRET = /^(AISTOR_|LOGTO_M2M_|LOGTO_GOOGLE_|LOGTO_GITHUB_|ENTITLEMENT_LICENSE_)/;
+const SKIP_AUTO_SECRET = /^(LOGTO_M2M_|LOGTO_GOOGLE_|LOGTO_GITHUB_|ENTITLEMENT_LICENSE_)/;
 
 export function isPublicLoginAccountsFile(rel) {
   const base = String(rel || "").replace(/\\/g, "/").split("/").pop();

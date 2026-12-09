@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Optional, Param, Post, Req } from "@nestjs/common";
+import { Body, Controller, Get, Optional, Param, Post, Query, Req } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type { AuthPrincipal } from "../../auth/auth.types";
 import { REQUEST_ID_KEY, REQUEST_RAW_BODY_KEY } from "../../auth/auth.types";
@@ -17,6 +17,22 @@ export class OrdersController {
     private readonly orders: OrdersService,
     @Optional() private readonly geo: PaymentGeoService | null,
   ) {}
+
+  @Get()
+  list(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Query("productCode") productCode?: string,
+    @Query("page") page?: string,
+    @Query("pageSize") pageSize?: string,
+  ) {
+    const subject = this.resolveOrderSubject(principal);
+    return this.orders.listOwnedOrders({
+      subjectId: subject.subjectId,
+      productCode,
+      page: page ? Number(page) : undefined,
+      pageSize: pageSize ? Number(pageSize) : undefined,
+    });
+  }
 
   @Get(":id")
   get(@CurrentPrincipal() principal: AuthPrincipal, @Param("id") id: string) {
@@ -77,13 +93,12 @@ export class OrdersController {
       payload: body,
       expectedSubjectId: subject.subjectId,
       allowAnyOrder: principal.kind === "admin" || principal.kind === "service",
-      geo:
-        this.geo?.resolveFromRequest(req) ?? {
-          country: null,
-          source: "unknown",
-          trustedProxy: false,
-          directPeerIp: null,
-        },
+      geo: this.geo?.resolveFromRequest(req) ?? {
+        country: null,
+        source: "unknown",
+        trustedProxy: false,
+        directPeerIp: null,
+      },
       providerHint: hint,
     });
   }

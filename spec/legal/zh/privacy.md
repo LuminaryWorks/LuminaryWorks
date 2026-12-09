@@ -33,18 +33,18 @@ LuminaryWorks（启明工坊）是平台运营方。对于平台账号数据、�
 | 数据 | 保留 |
 |------|------|
 | Logto 身份、订单、支付、审计、Trial 兑换 / 用量记录 | Trial 过期后仍保留，用于账单、欺诈与法定记录 |
-| Trial **产品**数据（含该 Trial 的 MinIO 对象与共享 Doris 表） | `endsAt` 后按 [Trial 与数据删除政策](./trial-data-deletion.md) 异步删除 |
+| Trial **产品**数据（含该 Trial 的对象目录文件与共享 Doris 表） | `endsAt` 后按 [Trial 与数据删除政策](./trial-data-deletion.md) 异步删除 |
 | 付费产品数据 | 订阅期内及文档化的宽限；不是永久免费归档 |
 
 **不存在**可让产品工作区在无付费、无窗口内 Trial 的情况下永久保留的 Free 档。
 
 ## 4. 存储与处理方（披露）
 
-对象字节存放在运营方托管的 **MinIO 兼容**磁盘（单节点 Pilot；不以公有云 S3 / R2 为权威数据面）。使用 CDN 并不表示对象已离开运营方存储。
+对象字节存放在运营方托管磁盘上的 **文件系统目录**（早期 Pilot；日后可将公有云桶作为静态源并保持对象键）。使用 CDN 并不表示对象已离开运营方存储。
 
 共享 Doris（若使用）作为内存封顶的 Pilot 运行。
 
-支付渠道（支付宝、PayPal、微信支付、云闪付 / 银联、Stripe、Coinbase、OKX、BitPay 或人工确认）仅接收完成收款所需的数据。自带 MinIO endpoint 的私有化客户自行负责其环境。
+支付渠道（支付宝、PayPal、微信支付、云闪付 / 银联、Stripe、Coinbase、OKX、BitPay 或人工确认）仅接收完成收款所需的数据。自带数据目录或存储 endpoint 的私有化客户自行负责其环境。
 
 ## 5. 共享
 

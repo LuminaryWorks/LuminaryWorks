@@ -18,7 +18,7 @@ There is no perpetual Free membership. Without Trial or paid entitlement you may
 |---------|--------|
 | DataLuminary, BlockyEdu, VistaRemote | One Trial per user per product: **7 × 24 hours** |
 | DoerFlow | **No Trial** (`trialPolicy=disabled`) |
-| VistaCast, SyncroBrain | Not sellable until readiness; **no Trial** until a later published policy says otherwise |
+| VistaCast, SyncroBrain | Membership and point packs are sold; **no Trial** until a later published policy says otherwise |
 
 Enterprise contract and valid private license contexts do not receive a ToC Trial.
 
@@ -58,7 +58,7 @@ Before purge, the job re-checks that no valid paid subscription exists for that 
 - Product-private records created under that Trial
 - Sync tasks and checkpoints
 - Shared Doris demo tables/data for that Trial
-- MinIO-compatible objects and uploads (recordings, media, attachments) for that Trial
+- Object-directory files and uploads (recordings, media, attachments) for that Trial
 
 **Kept:**
 
@@ -69,7 +69,7 @@ Before purge, the job re-checks that no valid paid subscription exists for that 
 
 ## 8. Pilot infrastructure
 
-Trial media and files sit on **single-node** object storage **without SLA**. Shared Doris is a **Pilot** under vendor minimum memory guidance. Capacity limits or disk watermarks may stop new Trial uploads before `endsAt`. That is not an extension of the Trial and does not create a Free archive.
+Trial media and files sit on **operator-hosted directories** (early Pilot) **without SLA**. Shared Doris is a **Pilot** under vendor minimum memory guidance. Capacity limits or disk watermarks may stop new Trial uploads before `endsAt`. That is not an extension of the Trial and does not create a Free archive.
 
 ## 9. Version
 

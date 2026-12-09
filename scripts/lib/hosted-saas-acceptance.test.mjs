@@ -12,7 +12,7 @@ test("hosted SaaS acceptance contracts hold on this tree", () => {
   );
 });
 
-test("VistaCast and SyncroBrain stay unsellable in the seed catalog", () => {
+test("VistaCast and SyncroBrain are sellable with Trial disabled", () => {
   const { issues } = checkHostedSaasAcceptance();
   assert.equal(
     issues.some((item) => item.code === "vistacast_sellable" || item.code === "syncrobrain_sellable"),

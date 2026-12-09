@@ -57,6 +57,24 @@ export class AdminController {
     });
   }
 
+  /** Per-subject usage lines. `/v1/me/usage` rejects service credentials. */
+  @Get("v1/internal/admin/usage-events")
+  usageEvents(
+    @Query("subjectId") subjectId: string | string[] | undefined,
+    @Query("productCode") productCode: string | string[] | undefined,
+    @Query("limit") limit: string | string[] | undefined,
+    @Req() req: AuthedRequest,
+  ) {
+    assertInternalService(principalOf(req));
+    const code = one(productCode)?.trim() ?? "";
+    if (code.length > 64) throw new AiPlatformException("VALIDATION_ERROR", 400, "productCode is too long");
+    return this.admin.usageEvents({
+      subjectId: one(subjectId) ?? "",
+      productCode: code || null,
+      limit: limitOf(one(limit)),
+    });
+  }
+
   @Get("v1/internal/admin/rate-cards")
   rateCards(@Req() req: AuthedRequest) {
     assertInternalService(principalOf(req));

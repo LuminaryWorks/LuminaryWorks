@@ -128,7 +128,8 @@ async function verifyOperator(headers, env) {
     const { payload } = await jwtVerify(token, jwks, {
       issuer: runtime.issuer,
       audience: runtime.audience,
-      algorithms: ["RS256", "ES256"],
+      // Logto commonly signs with ES384; keep RSA/ES256 for other IdPs.
+      algorithms: ["RS256", "ES256", "ES384", "ES512"],
     });
     const subject = typeof payload.sub === "string" ? payload.sub.trim() : "";
     if (!subject) {

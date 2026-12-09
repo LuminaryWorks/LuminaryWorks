@@ -226,7 +226,8 @@
       "merchantToken": "Token do comerciante (opcional, para reembolsos)",
       "privateKey": "Chave de assinatura (opcional, para reembolsos)",
       "polarProductId": "UUID do produto",
-      "priceId": "Id do preço (pri_…)"
+      "priceId": "Id do preço (pri_…)",
+      "productIdBySkuJson": "Mapa SKU → produto Creem (JSON)"
     },
     "capabilities": {
       "checkout": "Confira",
@@ -321,7 +322,7 @@
       "okx_onchain": "Checkout on-chain da OKX. API key, segredo, passphrase, endereço, rede e o URL HTTPS público deste serviço.",
       "bitpay": "Fatura BitPay. Token POS e URL HTTPS de notificação. Reembolsos também pedem o token do comerciante e a chave de assinatura.",
       "doerflow_credit": "Livro de stablecoin DoerFlow. Service key, segredo do webhook, conta do comerciante e id da cadeia. Oculto na China continental.",
-      "creem": "A Creem cobra como comerciante de registro, com imposto. API key, segredo do webhook e id do produto.",
+      "creem": "A Creem cobra como comerciante de registro, com imposto. API key, segredo do webhook, id de produto padrão e mapa SKU→prod opcional.",
       "polar": "Comerciante de registro Polar. Token de acesso da organização, segredo do webhook e UUID do produto.",
       "paddle": "Comerciante de registro Paddle Billing. API key, segredo do webhook e id do preço (pri_).",
       "manual": "Sem segredo de pagamento. Escreva as instruções offline, teste e só então ative. Um operador confirma cada pagamento.",

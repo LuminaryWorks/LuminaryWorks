@@ -298,7 +298,7 @@ OVH 早期整机 24 GB。下面是预算，不是把每个数字都写成 cgroup
 | Control Console | 256m | `mem_limit: 256m` |
 | Identity Redis | 256m | 预算，compose 未设 limit |
 | AI Platform（lab profile） | 1g | 预算。早期走云端模型，不要在这台机器上加 Ollama |
-| 对象存储（可选） | 1.5g | overlay 已有 `1536m` |
+| 对象存储 | 0 | 本地目录；不跑 MinIO/AIStor 进程 |
 | Doris（试点，产品仓） | 6g | 上限。不在本 compose 里，不开试点就不占 |
 | 系统与余量 | 约 10g | 24 − 上表约 14 |
 
@@ -308,7 +308,7 @@ OVH 早期整机 24 GB。下面是预算，不是把每个数字都写成 cgroup
 
 每库一个 `pg_dump -Fc`，默认保留 14 天（`PG_BACKUP_RETENTION_DAYS`）。只清理 `.db-backups/nightly/`，不会动手工 consolidate 目录，也不会删 volume。
 
-对象存储上传是可选的。同时设置了 `PG_BACKUP_S3_ENDPOINT`、`AISTOR_BACKUP_ACCESS_KEY`、`AISTOR_BACKUP_SECRET_KEY` 且主机有 `mc` 时，才会拷到 `backup-staging`（可用 `PG_BACKUP_S3_BUCKET` 改名）。没配就跳过，备份仍然成功。也可以设 `PG_BACKUP_UPLOAD_COMMAND`，脚本会带上 `PG_BACKUP_DIR` 执行，不会把口令打到日志里。
+备份上传是可选的。设 `PG_BACKUP_UPLOAD_COMMAND` 时，脚本会带上 `PG_BACKUP_DIR` 执行（例如 `cp -a` 到 `backup-staging` 目录），不会把口令打到日志里。没配就跳过，备份仍然成功。
 
 有 Node 24：
 
@@ -528,23 +528,19 @@ Workflow：`.github/workflows/deploy-remote.yml`。Secrets：`DEPLOY_HOST`、`DE
 - 六产品同机全栈、备份恢复、N-1 属于规格 §11.3，不是实验室关门条件
 - 客户合同见 [`HANDBOOK.md`](HANDBOOK.md)：每产品一份包，可独立安装，组合时按场景顺序 `up` 多个 project
 
-## 11. 对象存储（实验室 · 不要打进离线包）
+## 11. 媒体文件（本地目录 · 无 MinIO）
 
-规范：[spec/decisions/2026-09-storage-doris-payment.md](../spec/decisions/2026-09-storage-doris-payment.md)。操作说明：[`object-storage/README.md`](object-storage/README.md)。
+规范：[spec/decisions/2026-09-storage-doris-payment.md](../spec/decisions/2026-09-storage-doris-payment.md) §0。操作说明：[`media-files/README.md`](media-files/README.md)。
 
-实验室 **默认不上** `--profile object-storage`。没有 MinIO 签发的 AIStor Free 许可证时，**不要**编造许可证，也 **不要** `docker pull` 官方镜像来“试试看”。
+控制面 **不再**提供 AIStor / MinIO compose profile。产品使用 `{OBJECT_STORAGE_DATA_DIR}/{bucket}/{key}` 与 `{OBJECT_STORAGE_PUBLIC_ENDPOINT}/{bucket}/{key}`。
 
 ```bash
-# 静态预检（不启动容器）
-node scripts/preflight-object-storage.mjs --env-file deploy/env/control-plane.env
-
-# 水位 JSON（不访问 Docker socket、不进应用容器）
-node scripts/object-storage-status.mjs --used-bytes 0
+# 水位 JSON（对数据目录 du）
+node scripts/media-files-status.mjs --data-path /var/lib/luminary/object-storage
+node scripts/media-files-status.mjs --used-bytes 0
 ```
 
-`pack-release.mjs` **不会**把 `quay.io/minio/aistor/minio` 打进 tar。`OBJECT_STORAGE_ENABLED=1` 时若缺 `AISTOR_LICENSE_FILE` / **已在 Quay 核对过的**镜像 pin / root / 产品密钥，远程部署预检会失败。
-
-镜像：在 [Quay tags](https://quay.io/repository/minio/aistor/minio?tab=tags) 自行确认后写入 `AISTOR_MINIO_IMAGE` / `AISTOR_MC_IMAGE`。示例文件里的 `REPLACE_WITH_CONFIRMED_QUAY_RELEASE_OR_DIGEST` **会让预检失败**，这是故意的。本仓库 **不提供**已验证的 RELEASE 标签。禁止 `latest`。
+离线 pack **不得**内嵌 AIStor 二进制（历史许可证约束仍有效）。
 
 ## 12. 实验室验证记录（UTM `192.168.64.3`，arm64）
 

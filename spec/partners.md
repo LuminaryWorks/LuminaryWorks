@@ -26,15 +26,15 @@ LuminaryWorks 是平台。DataLuminary、BlockyEdu、DoerFlow、VistaCast、Vist
 | `dataluminary` | 是 | 7 天 | dataluminary.dev | DataLuminary |
 | `blockyedu` | 是 | 7 天 | blockyedu.com | BlockyEdu |
 | `doerflow` | 是 | 无 | doerflow.dev | DoerFlow |
-| `vistacast` | 否（可配置，就绪前不可售） | 无 | vistacast.dev | VistaCast |
+| `vistacast` | 是（会员与点数包，无 Trial） | 无 | vistacast.dev | VistaCast |
 | `vistaremote` | 是 | 7 天 | remote.vistacast.dev | VistaRemote |
-| `syncrobrain` | 否（可配置，就绪前不可售） | 无 | syncrobrain.com | SyncroBrain |
+| `syncrobrain` | 是（会员与点数包，无 Trial） | 无 | syncrobrain.com | SyncroBrain |
 
 VistaRemote 没有独立主域名。`remote.vistacast.dev` 是官网；应用主机名来自 `identity/apps.json` 与 `deploy/luminaryworks-install/hosts.defaults.json`。不要写成 `vistaremote.dev`。
 
 `operatorLabel` 目前等于品牌。法律模板里的运营主体仍是占位符，本文不发明公司法定名称。`supportEmail` 与 `statusPageUrl` 在合作方公布之前保持 `null`。不要把平台信箱 `admin@luminaryworks.dev` 抄到合作产品行上。条款 URL 用该产品站点上的默认路径 `/legal/terms` 与 `/legal/privacy`（登录条款规则），不是一份已核验的线上页面声明。
 
-[website-design.md](./website-design.md) §03 仍把 VistaCast、SyncroBrain 写成「正式可售」。目录以本注册表的 `sellable: false` 为准。官网代理改卡片时要跟着注册表，不要跟着那段旧表。
+[website-design.md](./website-design.md) §03 把 VistaCast、SyncroBrain 写成「正式可售 · 无 Trial」。目录与之对齐：`sellable: true`，`trialPolicy: disabled`。官网代理改卡片时跟着注册表。
 
 ## 2. 一条命令
 
@@ -129,7 +129,7 @@ AI 用量如果由 AI Platform 提供，写入方仍应落到 Entitlement 这条
 
 | 工作流 | 还要做的事 |
 |--------|------------|
-| Control Console | 按 `GET /v1/admin/audit` 展示 `product.lifecycle`、`product.force_revoke` 和上面的 partner 读动作。不要新做一套审计产品。官网卡片用 `--plan` 打印的字段，VistaCast / SyncroBrain 跟随 `sellable: false`。 |
+| Control Console | 按 `GET /v1/admin/audit` 展示 `product.lifecycle`、`product.force_revoke` 和上面的 partner 读动作。不要新做一套审计产品。官网卡片用 `--plan` 打印的字段，VistaCast / SyncroBrain 跟随 `sellable: true` 且无 Trial。 |
 | Account Center | 把 `--plan` 的卡片合并进 `ACCOUNT_CENTER_APPS_JSON`。 |
 | Entitlement 停用开关 | 把 `assertPartnerOrAdmin` 接进 Guard；在对应读接口上调用 `AuditService.record`。不要改兑换码 scope 的含义。新产品 code 要进 `PRODUCT_CODES` 后才能进目录校验。 |
 | AI Platform | 校验服务凭证的 `productCodes` 与注册表一致；`ai:admin` 与 `partner:<code>:ai:usage:read` 分开。密钥不进注册表。 |

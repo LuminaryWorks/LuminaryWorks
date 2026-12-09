@@ -92,29 +92,7 @@ upload() {
       echo "upload hook finished"
     fi
   fi
-  if [ -z "${PG_BACKUP_S3_ENDPOINT:-}" ] || [ -z "${AISTOR_BACKUP_ACCESS_KEY:-}" ] || [ -z "${AISTOR_BACKUP_SECRET_KEY:-}" ]; then
-    echo "object-storage upload not configured (skipped)"
-    return 0
-  fi
-  if ! command -v mc >/dev/null 2>&1; then
-    echo "object-storage credentials present but mc is not installed (skipped)"
-    return 0
-  fi
-  bucket="${PG_BACKUP_S3_BUCKET:-backup-staging}"
-  scheme="https"
-  case "$PG_BACKUP_S3_ENDPOINT" in
-    http://*) scheme="http" ;;
-  esac
-  host="${PG_BACKUP_S3_ENDPOINT#http://}"
-  host="${host#https://}"
-  host="${host%/}"
-  export MC_HOST_lwbackup="${scheme}://${AISTOR_BACKUP_ACCESS_KEY}:${AISTOR_BACKUP_SECRET_KEY}@${host}"
-  if ! mc cp --recursive "$DEST" "lwbackup/${bucket}/pg/${STAMP}"; then
-    echo "pg-backup: mc upload failed (dumps kept)" >&2
-  else
-    echo "uploaded to ${bucket}"
-  fi
-  unset MC_HOST_lwbackup
+  echo "backup upload hook not set (dumps kept on disk)"
 }
 
 upload

@@ -145,7 +145,7 @@ PaymentAttempt:
 - 发布走 catalog revision：草稿 → 发布 → 可回滚到上一 revision；已创建订单锁定当时快照，不受后续改价影响。
 - 零价、负价、未知 currency、未发布 revision：**拒绝下单**（防零价订单）。
 - Trial 不是 SKU，不经支付创建；`trialPolicy=disabled` 的产品任何入口都不得生成 `planCode=trial`。
-- 不可售产品（`sellable=false`，如就绪前的 VistaCast / SyncroBrain）：`POST /v1/orders` 返回 `PRODUCT_NOT_SELLABLE`。
+- 不可售产品（`sellable=false`）：`POST /v1/orders` 返回 `PRODUCT_NOT_SELLABLE`。VistaCast / SyncroBrain 会员与点数包现为可售；Trial 仍关闭。
 - 目录 `status=suspended`：`POST /v1/orders`、未完成订单的履约（含续费延长 `endsAt`）返回 `PRODUCT_SUSPENDED`。`status=retired` 返回 `PRODUCT_RETIRED`。已履约权益保留到当前周期结束，除非调用 `POST /v1/admin/products/{productCode}/force-revoke`。
 - 不存在永久 Free offering。
 

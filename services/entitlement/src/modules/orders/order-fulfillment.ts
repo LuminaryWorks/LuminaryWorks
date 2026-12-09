@@ -49,7 +49,25 @@ export async function fulfillPaidOrderTx(
   let fulfilledProducts: FulfilledLine[] = [];
   let sku = resolveFulfilledSku(locked);
 
-  if (locked.metadata?.kind === "quota_pack") {
+  const offeringKind =
+    typeof locked.metadata?.offeringKind === "string"
+      ? locked.metadata.offeringKind
+      : typeof locked.metadata?.kind === "string" && locked.metadata.kind !== "offering"
+        ? locked.metadata.kind
+        : null;
+  const isCourseOrder =
+    offeringKind === "course" || (typeof sku === "string" && /\.course\./i.test(sku));
+
+  if (offeringKind === "ai_credit_pack") {
+    const productCode = locked.productCode?.trim() || "blockyedu";
+    fulfilledProducts = [
+      {
+        productCode,
+        planCode: null,
+        endsAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      },
+    ];
+  } else if (locked.metadata?.kind === "quota_pack") {
     const packSku = String(locked.metadata.packSku ?? "");
     const pack = getQuotaPack(packSku);
     if (!pack) {
@@ -79,6 +97,15 @@ export async function fulfillPaidOrderTx(
       }),
     );
     fulfilledProducts = [{ productCode: pack.productCode, planCode: null, endsAt }];
+  } else if (isCourseOrder) {
+    // Course access is projected by the product via order.fulfilled (resourceRef/sku).
+    fulfilledProducts = [
+      {
+        productCode: locked.productCode ?? "blockyedu",
+        planCode: null,
+        endsAt: null,
+      },
+    ];
   } else {
     fulfilledProducts = await writeSubscriptionGrants(manager, locked);
   }
@@ -95,6 +122,18 @@ export async function fulfillPaidOrderTx(
   await lockBillingProfile(manager, locked);
   const paidAt = new Date().toISOString();
   const primary = fulfilledProducts[0]!;
+  const resourceRef =
+    typeof locked.metadata?.resourceRef === "string"
+      ? locked.metadata.resourceRef
+      : (() => {
+          const m = /^[a-z0-9_-]+\.course\.([0-9a-f-]{36})$/i.exec(sku);
+          return m?.[1] ?? null;
+        })();
+  const resolvedOfferingKind = isCourseOrder
+    ? "course"
+    : offeringKind === "quota_pack"
+      ? "voice_pack"
+      : (offeringKind ?? "subscription");
   await manager.save(
     manager.create(OutboxEventEntity, {
       eventType: "order.fulfilled",
@@ -106,6 +145,9 @@ export async function fulfillPaidOrderTx(
         planCode: locked.planCode ?? primary.planCode,
         sku,
         paidAt,
+        offeringKind: resolvedOfferingKind,
+        resourceRef,
+        quantity: 1,
         products: fulfilledProducts.map((item) => ({
           productCode: item.productCode,
           planCode: item.planCode,

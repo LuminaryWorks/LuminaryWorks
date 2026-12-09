@@ -12,9 +12,8 @@ The control plane is **optional**. Every product ships and runs standalone with 
 |---|---|
 | `compose/control-plane.yaml` | Identity + Auth Gateway + Entitlement + Notification + Control Console; one Postgres (`control-plane-db`) with four logical DBs; `ai` / `observability` opt-in |
 | `compose/init/control-plane-db.sh` | First-boot: create `logto` / `entitlement` / `notification` roles + databases |
-| `compose/control-plane.object-storage.yaml` | Optional `object-storage` profile: official AIStor Free standalone. **Not** in offline image packs |
 | `compose/control-plane.dev-ports.yaml` | Local-only override publishing the shared Postgres + Redis ports |
-| `object-storage/` | Buckets/bootstrap, 120 GiB watermarks, CDN/origin Caddy example, migration notes |
+| `media-files/` | Local directory media layout, static Caddy example, S3 migration notes |
 | `env/control-plane.env.example` | Every variable; copy to `env/control-plane.env` (git-ignored) and fill in |
 | `manifests/*.json` | Reference Control Manifests, one per deployment profile |
 | `observability/otel-collector.yaml` | Collector config for the `observability` profile |
@@ -27,7 +26,7 @@ The control plane is **optional**. Every product ships and runs standalone with 
 | **Production orchestrator** | Sibling repo `LuminaryWorksDeployment`（**不**嵌套进 MetaRepo）— [`DEPLOYMENT-REPO.md`](DEPLOYMENT-REPO.md) · ADR [`../spec/decisions/2026-09-deployment-sibling-repo.md`](../spec/decisions/2026-09-deployment-sibling-repo.md) |
 | `LOCAL_DOCKER_STACKS.md` | Developer laptop: minimal stacks, stop/destroy, demo-sidecar CPU footguns |
 | `PAYMENTS.md` | Alipay Face-to-Face / PayPal credential, sandbox/live, and callback ops |
-| `HOSTED-SAAS.md` | Single-VPS go-live: TLS, trusted proxy, MinIO watermarks, Doris Pilot, trial purge, N-1 rollback |
+| `HOSTED-SAAS.md` | Single-VPS go-live: TLS, trusted proxy, media-disk watermarks, Doris Pilot, trial purge, N-1 rollback |
 | `WEBSITE-GO-LIVE.md` | 官网上线：`luminaryworks.dev` → Cloudflare Pages；docs 迁回 `docs.luminaryworks.dev`；法律 URL 与 Entitlement |
 | `vistaremote-clients.md` | VistaRemote Electron/RN：**GitHub 包烤 `*.remote.vistacast.dev`**；局域网包 `pnpm pack:lan` 不发 latest |
 | `native-client-login.md` | 全产品桌面/App：**Headless + 社交系统浏览器**（交互一致，品牌各异）；参考 VistaRemote Agent/Viewer |
@@ -61,18 +60,11 @@ docker compose --env-file deploy/env/control-plane.env \
   -f deploy/compose/control-plane.yaml --profile ai --profile observability up -d
 ```
 
-Object storage (Hosted SaaS, **not** shipped in offline packs — obtain the AIStor image and license yourself):
+Media files use a host directory + static `PUBLIC_ENDPOINT` (no MinIO process). See [`media-files/README.md`](media-files/README.md).
 
 ```bash
-node scripts/preflight-object-storage.mjs
-docker compose --env-file deploy/env/control-plane.env \
-  -f deploy/compose/control-plane.yaml \
-  -f deploy/compose/control-plane.object-storage.yaml \
-  --profile object-storage up -d
-node scripts/object-storage-status.mjs --used-bytes 0
+node scripts/media-files-status.mjs --used-bytes 0
 ```
-
-Old `minio/minio` CE is forbidden. Set `AISTOR_MINIO_IMAGE` / `AISTOR_MC_IMAGE` to a Quay tag or digest **you confirmed**; the example file uses a placeholder that fails preflight. Never `latest`. See [`object-storage/README.md`](object-storage/README.md).
 
 ## Two pack commands (do not mix)
 
@@ -150,7 +142,7 @@ Runtime `/config.json` is served by the Fastify process (not baked into the JS b
 | Entitlement | `GET /health` | `GET /ready` → 503 when the database is unreachable | `GET /version` |
 | Control Console | `GET /health` | `GET /ready` → 503 when SPA dist or `/config.json` issuer is missing | `GET /version` |
 | AI Platform | `GET /v1/health` (liveness only) | **not implemented** | **not implemented** |
-| Object storage (profile) | container `mc ready local` | operator `scripts/object-storage-status.mjs` JSON | n/a (single-node Pilot, no SLA) |
+| Media files (directory) | host path exists | operator `scripts/media-files-status.mjs` JSON | n/a (directory Pilot, no SLA) |
 
 ## AI Platform status
 
@@ -195,4 +187,4 @@ full-stack up are §11.3 later gates, not a reason to install Helm
 - Per-product standalone Compose contracts (`dev` / `prod` / `external-db` / `control-plane` / `smoke` overlays) live in each product repo. Scenario preflight resolves those files and fails by product name when a required set is missing.
 - Combination runtime (`scenario:up` without `--dry-run`) is a §11.2 deliverable, not a daily gate.
 - Private/SaaS hardening still open: six-product simultaneous up, backup/restore, N-1 (`spec/composable-deployment.md` §11.3). Helm production enablement waits on Compose combination, not on that list.
-- Object-storage **product** wiring (presign in each app, Entitlement HTTP admission) is deferred; the host contract is [`object-storage/admission-contract.json`](object-storage/admission-contract.json).
+- Media files: products use `OBJECT_STORAGE_DATA_DIR` + `OBJECT_STORAGE_PUBLIC_ENDPOINT`; see [`media-files/README.md`](media-files/README.md).

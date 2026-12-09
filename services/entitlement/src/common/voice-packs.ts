@@ -13,6 +13,8 @@ export interface QuotaPackSku {
   currency: string;
   validDays: number | null;
   name: string;
+  /** False: kept for refunds and in-flight orders, not offered for new purchases. */
+  sellable: boolean;
 }
 
 export const QUOTA_PACK_SKUS: Record<string, QuotaPackSku> = {
@@ -22,9 +24,10 @@ export const QUOTA_PACK_SKUS: Record<string, QuotaPackSku> = {
     featureCode: BLOCKYEDU_VOICE_PURCHASED_SECONDS,
     seconds: 1800,
     amountCents: 990,
-    currency: "CNY",
+    currency: "USD",
     validDays: 365,
     name: "口语 30 分钟包",
+    sellable: false,
   },
   "blockyedu.voice.pack.3600s": {
     sku: "blockyedu.voice.pack.3600s",
@@ -32,9 +35,10 @@ export const QUOTA_PACK_SKUS: Record<string, QuotaPackSku> = {
     featureCode: BLOCKYEDU_VOICE_PURCHASED_SECONDS,
     seconds: 3600,
     amountCents: 1590,
-    currency: "CNY",
+    currency: "USD",
     validDays: 365,
     name: "口语 60 分钟包",
+    sellable: false,
   },
   "blockyedu.voice.pack.10800s": {
     sku: "blockyedu.voice.pack.10800s",
@@ -42,9 +46,10 @@ export const QUOTA_PACK_SKUS: Record<string, QuotaPackSku> = {
     featureCode: BLOCKYEDU_VOICE_PURCHASED_SECONDS,
     seconds: 10800,
     amountCents: 3990,
-    currency: "CNY",
+    currency: "USD",
     validDays: 365,
     name: "口语 180 分钟包",
+    sellable: false,
   },
 };
 

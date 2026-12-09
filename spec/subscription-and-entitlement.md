@@ -1,6 +1,6 @@
 # LuminaryWorks 订阅与权益体系（Subscription & Entitlement）
 
-> **状态**：Accepted · **决策日**：2024-04-28 · **修订**：2026-09-07（存储 / Doris / 支付地域 / Trial 清理 / 无可售 Free）
+> **状态**：Accepted · **决策日**：2024-04-28 · **修订**：2026-12-06（对象存储改本地目录 + 静态路径；取代 MinIO/AIStor 默认）
 > **关联**：[identity-and-permissions.md](./identity-and-permissions.md) · [payment-platform.md](./payment-platform.md) · [decisions/2026-09-storage-doris-payment.md](./decisions/2026-09-storage-doris-payment.md) · [legal/README.md](./legal/README.md) · [migration-matrix.md](./migration-matrix.md) · [notification-service.md](./notification-service.md) · [ai-platform.md](./ai-platform.md) · [products/index.md](./products/index.md) · [composable-deployment.md](./composable-deployment.md)
 > **草案来源**：`LuminaryWorks_Identity_Entitlement_Design.md`（设计输入）；`test.md` 中若干主张已被本规范**显式否决**（见 §0.2），不以 `test.md` 为权威。
 
@@ -20,13 +20,13 @@
 | D-ENT-10 | 迁移：`shadow_read` → 灰度 enforcement → 全量；可逆 feature flag | 旧字段保留至审计通过 |
 | D-ENT-11 | 中央 Entitlement HTTP **冻结端口 `3040`**；产品 `ENTITLEMENT_BASE_URL` / Manifest `services.entitlement.url` 不得再指向历史 `7090` | `ENTITLEMENT_PORT` · Compose 服务名 `entitlement` |
 | D-ENT-12 | **无永久 Free**：不存在 `planCode=free`；无有效权益仅登录、账单、公共演示 | UI 不得把「无套餐」写成 Free 会员 |
-| D-ENT-13 | 对象存储 = 自建 MinIO 兼容 API；Hosted SaaS 用官方 AIStor Free **单节点**；禁止公有云 S3/R2；私有化 **不得**再分发 AIStor 二进制 | [ADR](./decisions/2026-09-storage-doris-payment.md) |
+| D-ENT-13 | 对象存储 = 主机目录 `{DATA_DIR}/{bucket}/{key}` + 公开 URL `{PUBLIC_ENDPOINT}/{bucket}/{key}`；不默认跑 MinIO/AIStor；日后可迁公有云 S3（键不变）；私有化 **不得**再分发 AIStor 二进制 | [ADR](./decisions/2026-09-storage-doris-payment.md) §0 |
 | D-ENT-14 | Doris 按需共享演示：FE+BE cgroup **合计** 25% 内存（24 GB → 6 GB），不停止其他服务；低于官方最低规格，仅 **Pilot** | `analytical.shared_demo` / `analytical.dedicated_service` |
 | D-ENT-15 | 支付在中央编排：服务端定价、原始 body 验签、可配置 provider；内置能力 ≠ 运营启用 | [payment-platform.md](./payment-platform.md) |
 | D-ENT-16 | 可信地理路由：CN hosted 默认已启用支付宝；海外展示已启用渠道；IP **不是**加密合规的充分证明 | CN 加密渠道：IP 或 billing country 任一为 CN 即拒绝 |
 | D-ENT-17 | Trial 到期 **立即阻断**；产品数据 **异步永久删除**；保留身份 / 账单 / 审计 | T-3、T-1、`trial.purge`；见 [legal](./legal/README.md) |
 | D-ENT-18 | 注册与首次激活 Trial 须显式接受版本化政策；未接受当前 Trial 政策不得 `ensure` | `policyVersion` + `acceptedAt` + ip / ua / `logtoSub` |
-| D-ENT-19 | 目录可含六产品 `productCode`；`sellable` 与 `trialPolicy` 独立。VistaCast / SyncroBrain 默认可配置、**不可售、无 Trial**，直至就绪决策 | DoerFlow 保持 `trialPolicy=disabled` |
+| D-ENT-19 | 目录可含六产品 `productCode`；`sellable` 与 `trialPolicy` 独立。VistaCast / SyncroBrain 会员与共享 AI 点数包可售，`trialPolicy` 保持 `disabled` | DoerFlow 保持 `trialPolicy=disabled` |
 
 核心原则：**身份统一，权益中央，资源权限产品私有；商业能力与 ACL 永不混装进 Token。**
 
@@ -36,7 +36,7 @@
 |------|------|
 | **本文** | 订阅 / 套餐 / 配额 / License / Partner / Trial 清理 / HTTP 权益契约的**唯一权威** |
 | [payment-platform.md](./payment-platform.md) | 支付 adapter、订单状态、验签、市场路由、provider 矩阵 |
-| [decisions/2026-09-storage-doris-payment.md](./decisions/2026-09-storage-doris-payment.md) | 存储 / Doris / 支付地域 / AIStor 许可证事实 |
+| [decisions/2026-09-storage-doris-payment.md](./decisions/2026-09-storage-doris-payment.md) | 存储（本地目录权威）/ Doris / 支付地域；§5 含历史 AIStor 表 |
 | [legal/README.md](./legal/README.md) | 条款 / 隐私 / Trial 删除工程模板（非法律意见） |
 | [identity-and-permissions.md](./identity-and-permissions.md) | AuthN（Logto）与**资源** AuthZ（Casbin）；不定义商业套餐 |
 | 各产品 `spec/` | 产品 feature code 清单与本地 Guard 接线；不得另立平行会员事实源 |
@@ -54,8 +54,8 @@
 | 企业 Pro 权限写入 Organization `custom_data` | Organization 订阅 / seat 记在 Entitlement；Logto Org 仅身份与成员关系 |
 | 业务代码大量 `if (isPrivate)` 分支改计费 | `DEPLOYMENT` 主体 + License 解析；部署模式不替代权益引擎 |
 | 永久 Free 档 / `planCode=free` 作为中央套餐 | 无套餐 = `none`：登录 + 账单 + 公共演示；适用产品走 7 天 Trial 或付费 |
-| 公有云 S3 / R2 作为对象权威；CDN 当作「已不占磁盘」 | 自建 MinIO 兼容；CDN 不减少冷数据占用 |
-| 把 AIStor 二进制打进私有化 pack 转售 | 客户自行接受许可证并安装，或提供 MinIO 兼容 endpoint |
+| 默认依赖 MinIO/AIStor 进程；CDN 当作「已不占磁盘」 | 本地目录权威 + 静态 PUBLIC_ENDPOINT；CDN/静态入口不减少冷数据占用 |
+| 把 AIStor 二进制打进私有化 pack 转售 | 默认不依赖 AIStor；若客户自备须自行接受许可证，pack 不得再分发二进制 |
 | 客户端提交 `amountCents` 定价；IP 单独证明加密支付合规 | 服务端 catalog；加密渠道同时检查 IP 与 billing country |
 
 ---
@@ -144,8 +144,8 @@ flowchart LR
 | `blockyedu` | BlockyEdu | `standard_7d` | `true` |
 | `vistaremote` | VistaRemote | `standard_7d` | `true` |
 | `doerflow` | DoerFlow | `disabled` | `true`（仅 Pro / Ultra / Enterprise） |
-| `vistacast` | VistaCast | `disabled` | **`false` 直至就绪决策** |
-| `syncrobrain` | SyncroBrain | `disabled` | **`false` 直至就绪决策** |
+| `vistacast` | VistaCast | `disabled` | `true`（Pro / Ultra + AI 点数包；无 Trial） |
+| `syncrobrain` | SyncroBrain | `disabled` | `true`（Pro / Ultra + AI 点数包；无 Trial） |
 
 `products.trial_policy`（API 为 `trialPolicy`）只允许 `standard_7d | disabled`。
 `sellable` 控制 `POST /v1/orders` 与面向用户的价格方案；与 `trialPolicy` **独立**。不可售产品仍可出现在中央目录，供超管配置、AI 计量接线或后续开通，但：
@@ -154,7 +154,7 @@ flowchart LR
 - 不得发放 Trial；
 - 跨产品用量在就绪前仍走 DoerFlow `integration.*`（不因此把 VistaCast / SyncroBrain 标成已上线 SKU）。
 
-DoerFlow 既有权威规范冻结为无 Trial；**本修订不改变**该政策。VistaCast / SyncroBrain 在产品就绪并另有书面决策之前保持 `sellable=false` 且 `trialPolicy=disabled`。
+DoerFlow 既有权威规范冻结为无 Trial；**本修订不改变**该政策。VistaCast / SyncroBrain 会员与共享 AI 点数包 `sellable=true`，`trialPolicy` 仍为 `disabled`：不发放 Trial。Cloud Bridge、stub CV，以及 SyncroBrain HA 与 DoerFlow commerce，仍不授予 ToC。
 
 `products.status`（API 为 `status`）只允许 `active | suspended | retired`，默认 `active`。它与 `sellable`、`active` 布尔独立：
 
@@ -196,11 +196,11 @@ VistaRemote 现有本地模型为 `free` / `pro` / `enterprise`（见 `vistaremo
 
 | 产品 | 示例 `featureCode`（非穷尽） | 来源 |
 |------|------------------------------|------|
-| VistaRemote | `webrtc.sfu`, `recording`, `ai.recording_summarize`, `ai.cloud_infer`, `recording.sfu_server`, `telemetry.enterprise`；建议对象配额 Trial 100 MiB / Pro 1 GiB / Ultra 5 GiB（Ultra 最长保留 30 天） | 现有 `ProductFeature`；超额存储包在独立 MinIO 节点前不可售 |
+| VistaRemote | `webrtc.sfu`, `recording`, `ai.recording_summarize`, `ai.cloud_infer`, `recording.sfu_server`, `telemetry.enterprise`；建议对象配额 Trial 100 MiB / Pro 1 GiB / Ultra 5 GiB（Ultra 最长保留 30 天） | 现有 `ProductFeature`；超额存储包在独立大容量存储卷 / S3 上线前不可售 |
 | BlockyEdu | `code.execute.pro`, `ai.copilot`, `ai.tutor`, `ai.voice`, `ai.voice.trial.seconds`, `ai.voice.monthly.seconds`, `ai.voice.purchased.seconds`, 班级/学员额度类 quota | `code_pro` / memberTier 迁移；口语分钟 ≠ 7 天 Trial |
 | DataLuminary | `dashboard.export`, `ai.analysis`, `storage.bytes`, `dashboard.count`，`analytical.shared_demo`, `analytical.dedicated_service` 等 | 商业能力与容量门禁；共享 Doris 为 Pilot，专属 Doris 仅人工开通 |
-| DoerFlow | `agent.publish`, `skill.register`, `task.publish`, `ai.strategy.run`, `settlement.merkle_batch`, `admin.ops.read`；`agent.limit`, `task.publish.monthly`, `api.request.monthly` 配额；跨产品 `integration.provider.register`, `integration.event.submit`, `integration.event.monthly`, `integration.api.monthly` | 托管平台能力 + 生态 integration 门禁。**Pro 不开放 provider/event 写**；Ultra 小额、Enterprise 高额。**协议费、Job 单价、Escrow、Gas 不进入 Entitlement。** `trialPolicy=disabled` 不变。VistaCast / SyncroBrain 在 `sellable=false` 期间不发布 ToC 价格方案 |
-| VistaCast / SyncroBrain | 就绪后的 feature 另表冻结；当前目录可占位 `productCode` | **默认可配置、不可售、无 Trial**；不得把 stub 能力标成 SKU |
+| DoerFlow | `agent.publish`, `skill.register`, `task.publish`, `ai.strategy.run`, `settlement.merkle_batch`, `admin.ops.read`；`agent.limit`, `task.publish.monthly`, `api.request.monthly` 配额；跨产品 `integration.provider.register`, `integration.event.submit`, `integration.event.monthly`, `integration.api.monthly` | 托管平台能力 + 生态 integration 门禁。**Pro 不开放 provider/event 写**；Ultra 小额、Enterprise 高额。**协议费、Job 单价、Escrow、Gas 不进入 Entitlement。** `trialPolicy=disabled` 不变。VistaCast / SyncroBrain ToC 价格为保守 Pro / Ultra 月年价，外加共享点数阶梯；无 Trial |
+| VistaCast / SyncroBrain | 会员 Pro / Ultra 与共享 AI 点数包 | **可售、无 Trial**；不得把 stub CV、HA 或 DoerFlow commerce 标成 ToC SKU |
 
 ### 3.5 DoerFlow 跨产品 integration（种子可增，语义冻结）
 
@@ -232,7 +232,7 @@ VistaCast server 与 SyncroBrain gateway 以 M2M 调用 DoerFlow API 时，除 L
 | `standard_7d` | 按下表执行一次性 7 天 Trial |
 | `disabled` | `POST /v1/trials/ensure` 返回 `PRODUCT_TRIAL_DISABLED`；不得创建 redemption、subscription、grant 或 Trial outbox 事件；订单、Partner redemption、Admin/manual grant 均不得为该产品发放 `trial` |
 
-DoerFlow 为无试用、付费优先产品，固定 `disabled`，目录只含 Pro / Ultra / Enterprise。客户端必须依据目录 `trialPolicy` 或快照 `trial.eligible=false` 隐藏 Trial CTA 与倒计时。VistaCast / SyncroBrain 在 `sellable=false` 期间同样不得展示 Trial CTA。
+DoerFlow 为无试用、付费优先产品，固定 `disabled`，目录只含 Pro / Ultra / Enterprise。客户端必须依据目录 `trialPolicy` 或快照 `trial.eligible=false` 隐藏 Trial CTA 与倒计时。VistaCast / SyncroBrain 同样不得展示 Trial CTA。
 
 | 规则 | 值 |
 |------|-----|
@@ -242,7 +242,7 @@ DoerFlow 为无试用、付费优先产品，固定 `disabled`，目录只含 Pr
 | 唯一性 | **once per (`logtoSub`, `productCode`)**；用 `trial_redemptions` 或等价唯一约束防重放 |
 | 企业 / 私有 | `ORGANIZATION` 有效企业订阅或 `DEPLOYMENT` 有效 License 存在时：**不创建** Trial |
 | `endsAt` 到达 | **立即**从解析中去掉 Trial grant；受控业务 API 返回 §9 `402`；仍可登录、看账户/账单、走升级 |
-| 物理清理 | 异步投递签名 `trial.purge`；删除该 Trial 的产品私有资源、同步任务/检查点、Doris 表、MinIO 对象与上传。**保留** Logto 身份、订单、支付、审计、Trial 兑换/用量。不可恢复 |
+| 物理清理 | 异步投递签名 `trial.purge`；删除该 Trial 的产品私有资源、同步任务/检查点、Doris 表、对象目录文件与上传。**保留** Logto 身份、订单、支付、审计、Trial 兑换/用量。不可恢复 |
 | 通知 | T-3、T-1、到期；已升级则取消待发通知与 purge |
 | Trial 能力 | 默认授予该产品 **Pro 等价 feature 集**（产品可在目录中收窄，须文档化） |
 
@@ -364,6 +364,7 @@ Base path（SaaS）：`/v1`。管理端与 Partner 端使用独立 audience / sc
 | `GET` | `/v1/catalog/plans` | 产品套餐目录；每个产品返回 `trialPolicy`、`sellable`、`status` |
 | `GET` | `/v1/catalog/features` | feature 定义 |
 | `POST` | `/v1/orders` | 创建订单；**仅** `offeringId` 等；拒绝客户端权威 `amountCents` |
+| `GET` | `/v1/orders` | 当前主体的订单分页。Query：`productCode`、`page`、`pageSize`（最大 50）。忽略客户端 `subjectId`，不返回其他主体。响应不含 `returnUrl`、`providerRef`、原始 `metadata`。全量列表仍是 `GET /v1/admin/payments/orders`（管理员） |
 | `POST` | `/v1/payments/webhooks/:provider/:configId` | 公开回调：原始 body 验签 → 幂等 → 履约 |
 | `POST` | `/v1/orders/{id}/pay` | 内部/适配器确认入口（服务端）；不得作为未验签的浏览器支付完成口 |
 | `GET` | `/v1/admin/products/{productCode}` | 平台管理员读取目录生命周期。控制台以后接这个路径 |
@@ -430,7 +431,7 @@ Base path（SaaS）：`/v1`。管理端与 Partner 端使用独立 audience / sc
 | `ENTITLEMENT_LICENSE_EXPIRED` | 402 | License 过期（含超出 grace） |
 | `ENTITLEMENT_SERVICE_UNAVAILABLE` | 503 | 中央服务不可达且无合法离线缓存（关键路径 fail closed） |
 | `PRODUCT_TRIAL_DISABLED` | 402 | 产品策略禁止 Trial；调用方不得重试创建或改走其他发放入口 |
-| `PRODUCT_NOT_SELLABLE` | 402 | 目录可配置但不可售（如就绪前的 VistaCast / SyncroBrain） |
+| `PRODUCT_NOT_SELLABLE` | 402 | 目录可配置但 `sellable=false` |
 | `PRODUCT_SUSPENDED` | 402 | 产品已熔断：拒绝新购、续费履约、Trial ensure、新的合作伙伴兑换 |
 | `PRODUCT_RETIRED` | 402 | 产品已退役：同样拒绝新的商业写入 |
 | `TRIAL_POLICY_NOT_ACCEPTED` | 400 | 缺少当前版本 Trial 删除政策的显式接受 |
@@ -520,7 +521,7 @@ LuminaryJwtAuthGuard → EntitlementGuard(feature) → PermissionGuard(Casbin)
 | **BlockyEdu** | `edu-server` / `server` 接入 client；`memberTier` / `code_pro` 等改为 feature code；课程班级作业 ACL 仍 Casbin。双前端 Trial/升级 UX；OIDC 未稳时保留 legacy 登录开关。 |
 | **VistaRemote** | 以 `shared/src/billing` catalog 为迁移基线；`server` billing 改为中央适配器，保持 `GET /billing/entitlements` 等 DTO 兼容；SFU/AI/录制门禁走 entitlement；设备会话归属仍 Casbin/ABAC。 |
 | **DoerFlow** | Logto JWT → Entitlement（含 `integration.*`，`trialPolicy=disabled`）→ Casbin；平台套餐不含协议费 / Escrow / Gas；钱包/SIWE 另轨。无 Trial CTA。 |
-| **VistaCast / SyncroBrain** | 目录可占位；`sellable=false` 时不接线 Checkout / Trial；跨产品 commerce 仍走 DoerFlow `integration.*`。就绪前不得宣称已售。 |
+| **VistaCast / SyncroBrain** | 会员与点数包可售；`trialPolicy=disabled`，不接线 Trial。产品 `ENTITLEMENT_MODE=off` 时收银台仍关闭。跨产品 commerce 仍走 DoerFlow `integration.*`。 |
 
 ---
 
@@ -553,23 +554,23 @@ LuminaryJwtAuthGuard → EntitlementGuard(feature) → PermissionGuard(Casbin)
 - 不用 Entitlement 表存储产品资源 ACL。
 - 不强制六产品同一套本地角色表。
 - 不在产品仓实现平行支付验签或客户端定价；中央编排见 [payment-platform.md](./payment-platform.md)。
-- 不为 VistaCast / SyncroBrain 在 `sellable=false` 时发布面向用户的中央价格方案或 Trial；跨产品用量走 DoerFlow `integration.*`。
+- VistaCast / SyncroBrain 发布会员与点数包价格，不发布 Trial；跨产品用量走 DoerFlow `integration.*`。
 - 不把协议费、Job 单价、Escrow 或 Gas 编进套餐 feature。
-- 不引入公有云 S3 / R2 作为对象权威；不把 CDN 计为冷数据容量减免。
+- 不默认启动 MinIO/AIStor；不把 CDN/静态入口计为冷数据容量减免。
 - 不把 AIStor 二进制打进私有化 pack 转售。
 - 不为启动 Doris 停止其他服务；不把 6 GB 共享 Doris 标成生产 SLA。
 - 不发明永久 Free 档。
 
 ---
 
-## 15. 对象存储（MinIO 兼容）
+## 15. 对象存储（本地目录 + 静态路径）
 
-权威决策：[decisions/2026-09-storage-doris-payment.md](./decisions/2026-09-storage-doris-payment.md)。
+权威决策：[decisions/2026-09-storage-doris-payment.md](./decisions/2026-09-storage-doris-payment.md) §0（D-STOR-1'/2'/3'）。
 
-- Hosted SaaS：官方 AIStor Free **单节点**；内部 S3 兼容 API；禁止公有云 S3 / R2。
-- 后续只改 MinIO endpoint 迁独立节点；应用契约 `put/get/delete/head/presign/listPrefix` 不变。
-- 私有化：客户自行安装并接受许可证，或提供自有 endpoint；**禁止**在私有 pack 中再分发 AIStor。
-- CDN 降低回源，**不**减少磁盘占用。Trial 对象随 purge 删除。
+- 权威面：`{OBJECT_STORAGE_DATA_DIR}/{bucket}/{key}`；公开读 `{OBJECT_STORAGE_PUBLIC_ENDPOINT}/{bucket}/{key}`。
+- 应用契约：`put` / `get` / `delete` / `head` / `listPrefix`（文件系统实现）；浏览器上传经产品 API，下载普通文件用静态 URL。
+- 日后迁公有云 S3：键与桶名不变，只换目录同步与 `PUBLIC_ENDPOINT`。
+- CDN / 静态网关降低回源，**不**减少磁盘占用。Trial 对象随 purge 删除。
 - 建议 bucket 与产品隔离：`luminary-media`、`vistaremote-recordings`、`vistacast-recordings`、`blockyedu-media`、`dataluminary-media`、`backup-staging`。
 
 ## 16. 共享 Doris 演示（Pilot）
@@ -602,10 +603,10 @@ LuminaryJwtAuthGuard → EntitlementGuard(feature) → PermissionGuard(Casbin)
 8. `ENTITLEMENT_MODE` 三态迁移  
 9. 监听端口 `3040`（不作 `7090`）；`GET /version` 契约  
 10. 无永久 Free；ToC 付费必须有 `endsAt`
-11. 产品 `sellable` 与 `trialPolicy` 分离；DoerFlow 无 Trial；VistaCast / SyncroBrain 默认不可售
+11. 产品 `sellable` 与 `trialPolicy` 分离；DoerFlow 无 Trial；VistaCast / SyncroBrain 可售且无 Trial
 12. 服务端定价与原始 body 支付验签（见支付规范）
 13. 版本化政策接受后方可激活 Trial
-14. MinIO 兼容自建存储；AIStor 不随私有包再分发；Doris 6 GB Pilot
+14. 本地目录对象存储 + 静态 PUBLIC_ENDPOINT；AIStor 不随私有包再分发；Doris 6 GB Pilot
 
 OpenAPI 以本契约为准生成；种子目录可增 feature，不得改变已发布 code 语义。
 

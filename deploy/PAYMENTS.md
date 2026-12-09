@@ -482,14 +482,15 @@ createCheckout 返回 `action.type=x402`（`hostedUrl=false`），不是托管�
 |---|---|
 | `apiKey` | Creem API key（`creem_test_…` 或 `creem_…`） |
 | `webhookSecret` | Webhook 验签密钥（`creem-signature` / Standard Webhooks） |
-| `productId` | Creem 目录产品 id（`prod_…`）；结账时作为 `product_id` |
+| `productId` | 默认 Creem 目录产品 id（`prod_…`）；无 SKU 映射命中时作为 `product_id` |
+| `productIdBySkuJson` | 可选。JSON 对象：Entitlement `offering.sku` → Creem `prod_…`（发票商品名按产品区分；金额仍以订单 `custom_price` 为准） |
 | `successUrl` | 可选 HTTPS 成功回跳；也可用订单 `returnUrl` |
 
 `merchantId` 列（配置行字段，非加密凭证）建议填 Creem store / seller 标识以便对账。
 
 ### 行为
 
-- 创建：`POST /checkouts`，`custom_price` = 订单 minor 金额，`request_id` = `orderId`，metadata 含 `orderId` / `attemptId`。返回 hosted `checkout_url`（`action.type=redirect`，`merchantOfRecord=true`）。
+- 创建：`POST /checkouts`，`product_id` = `productIdBySkuJson[offeringSku]` 或默认 `productId`，`custom_price` = 订单 minor 金额，`request_id` = `orderId`，metadata 含 `orderId` / `attemptId` / `offeringSku`。返回 hosted `checkout_url`（`action.type=redirect`，`merchantOfRecord=true`）。一个 Creem store 统一收款；各产品会员与价格仍由 Entitlement catalog 按 `productCode` 独立。
 - 验签：HMAC-SHA256(raw body) → `creem-signature`；5 分钟重放窗。
 - 履约：`checkout.completed` 且 status `completed`/`paid` → 成功。金额以 **gross（含税买家实付）** 为准；`net` / `tax` 仅记录，**不得**用于快照比对。
 - 退款：平台可对 transaction 发起部分退款（`refund_amount`）。买家在 MoR 侧发起的退款以 inbound webhook `refund.created` / `dispute.created` 到达（`inbound: true`），按 gross 映射为 `refunded`。
@@ -504,7 +505,13 @@ createCheckout 返回 `action.type=x402`（`hostedUrl=false`），不是托管�
 
 ### 沙箱
 
-`environment=sandbox` + `creem_test_` API key。在 Creem dashboard 配置 webhook 指向带 `configId` 的 Entitlement URL。沙箱通过 **不等于** live 已开通 MoR。
+`environment=sandbox` + `creem_test_` API key。在 Creem dashboard / API 配置 webhook 指向：
+
+`POST {ENTITLEMENT_PUBLIC_BASE}/v1/payments/webhooks/creem/{configId}`
+
+本机 loopback 不能作为 Creem 回调目标；用临时公网隧道（cloudflared / localtunnel）或 `creem listen --forward-to`，再把 webhook `url` 改成带 `configId` 的地址。沙箱 healthCheck 通过 **不等于** live 已开通 MoR。
+
+统一收款：一个 Creem store + 一条 `creem` 渠道；`productIdBySkuJson` 仅用于发票商品名，金额以 Entitlement offering 快照为准。DataLuminary / BlockyEdu 等会员彼此独立。
 
 ---
 
@@ -603,7 +610,7 @@ OKX x402：`providerId=okx_onchain`，Facilitator HMAC 凭证 + `payTo` + `netwo
 
 BitPay：`providerId=bitpay`，POS token + HTTPS `notificationUrl`；IPN 只触发查单，发票 `complete` 才履约。退款还需 `privateKey` + `merchantToken` 走官方 SDK。
 
-Creem MoR：`providerId=creem`，`marketScopes=["GLOBAL"]`，`apiKey` + `webhookSecret` + `productId`；CN hosted 市场不在 allowlist。
+Creem MoR：`providerId=creem`，`marketScopes=["GLOBAL"]`，`apiKey` + `webhookSecret` + `productId`（可选 `productIdBySkuJson`）；CN hosted 市场不在 allowlist。
 
 DoerFlow Credit：`providerId=doerflow_credit`，`baseUrl` + `serviceKey` + `webhookSecret` + `merchantAccount` + `chainId`；配对 DoerFlow `DOERFLOW_MERCHANT_ACCOUNT` / `PAYMENT_SERVICE_KEY` / `DOERFLOW_CREDIT_WEBHOOK_SECRET` / `DOERFLOW_CREDIT_CONFIG_ID`。
 

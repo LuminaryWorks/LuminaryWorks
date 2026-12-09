@@ -9,7 +9,12 @@ import { PartnerWebhookService } from "../partner/partner-webhook.service";
 import { NotificationPreferenceService } from "./notification-preference.service";
 import type { NotifyAdapter, NotifyMessage } from "./notify-adapter";
 import { NOTIFY_ADAPTERS } from "./notify-adapter";
-import { leaseExpiresAt, nextStatusAfterFailure, OUTBOX_CLAIM_SQL } from "./outbox-claim";
+import {
+  leaseExpiresAt,
+  nextStatusAfterFailure,
+  OUTBOX_CLAIM_SQL,
+  rowsFromQueryResult,
+} from "./outbox-claim";
 import { outboxBackoffSeconds } from "./outbox-policy";
 import { deliverAiCredit, type AiCreditFetch } from "./ai-credit-deliver";
 import { deliverOrderFulfilled, type OrderFulfilledFetch } from "./order-fulfilled";
@@ -105,12 +110,15 @@ export class OutboxService implements OnModuleInit, OnModuleDestroy {
   async claimBatch(now = new Date()): Promise<OutboxEventEntity[]> {
     const conf = this.getConf();
     const leaseUntil = leaseExpiresAt(now, conf.outboxLeaseSeconds);
-    const rows = (await this.dataSource.query(OUTBOX_CLAIM_SQL, [
+    const raw = await this.dataSource.query(OUTBOX_CLAIM_SQL, [
       now,
       conf.outboxBatchSize,
       leaseUntil,
       conf.outboxWorkerId,
-    ])) as Record<string, unknown>[];
+    ]);
+    const rows = rowsFromQueryResult(raw).filter(
+      (r) => typeof r?.id === "string" && r.id.length > 0,
+    );
     return rows.map((r) => this.outbox.create(normalizeClaimRow(r)));
   }
 

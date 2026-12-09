@@ -35,7 +35,7 @@ export class CatalogController {
   @Get("packs")
   listPacks(@Query("productCode") productCode?: string) {
     const items = Object.values(QUOTA_PACK_SKUS).filter(
-      (pack) => !productCode || pack.productCode === productCode,
+      (pack) => pack.sellable && (!productCode || pack.productCode === productCode),
     );
     return { items };
   }

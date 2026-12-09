@@ -44,7 +44,7 @@ interface CreditGrant {
   1. 限定且最快过期的 grant；
   2. 通用且最快过期的 grant；
   3. 无过期的 topup。
-- BlockyEdu 口语分钟：`restrictTo.capabilities = voice.*`，`kind=subscription | topup | trial`。家长看到分钟 = `remainingMicro ÷ voice 单价` 的展示换算。
+- BlockyEdu 口语（2026-12-08 起）：与文字 AI 共用通用 grant，**不设** `restrictTo.capabilities`，只设 `restrictTo.productCodes=["blockyedu"]`；`kind=subscription | topup | trial`。口语按 Rate Card `voice.turn` 行扣减，界面分钟 = 可用余额 ÷ 每分钟单价的展示换算。旧口语秒池的迁移与停售见 BlockyEdu `spec/edu-membership-monetization-spec.md` §2.2。
 
 ## 4. Wallet
 

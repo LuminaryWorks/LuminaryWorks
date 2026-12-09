@@ -416,10 +416,7 @@ export function websiteCard(partner, copy) {
   if (!partner.sellable) statusBadge = "目录可配置 · 就绪前不可售 · 无 Trial";
   else if (trial === "standard_7d") statusBadge = "正式可售 · 7 天 Trial";
   else if (trial === "disabled") statusBadge = "正式可售 · 无 Trial";
-  const catalogConflict =
-    partner.code === "vistacast" || partner.code === "syncrobrain"
-      ? "spec/website-design.md section 03 still marks this product sellable. spec/products/index.md and the entitlement sellable offering list do not. Use sellable from this manifest."
-      : null;
+  const catalogConflict = null;
   return {
     code: partner.code,
     brand: partner.displayName,

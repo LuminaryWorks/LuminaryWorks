@@ -5,7 +5,6 @@
  */
 import { randomBytes } from "node:crypto";
 import { parseDotEnv } from "../init-scenario-env.mjs";
-import { preflightObjectStorageEnv } from "./object-storage.mjs";
 
 export const TARGETS = ["control-plane", "agent-commerce", "smart-site"];
 
@@ -120,23 +119,6 @@ export function renderControlPlaneEnv(exampleText, options = {}) {
     out.push(line);
   }
   return `${out.join("\n").replace(/\n*$/, "")}\n`;
-}
-
-export function objectStorageProfileRequested(env) {
-  const enabled = String(env?.OBJECT_STORAGE_ENABLED || "").trim().toLowerCase();
-  return enabled === "1" || enabled === "true" || enabled === "yes";
-}
-
-export function assertObjectStorageRemotePreflight(env) {
-  if (!objectStorageProfileRequested(env)) return { ok: true, issues: [] };
-  const result = preflightObjectStorageEnv(env);
-  if (!result.ok) {
-    const detail = result.issues.map((item) => `${item.target}: ${item.message}`).join("; ");
-    throw new Error(
-      `OBJECT_STORAGE_ENABLED is set but object-storage preflight failed (license, pinned AIStor image, root, and per-product secrets are required; AIStor is not in offline packs): ${detail}`,
-    );
-  }
-  return result;
 }
 
 export function probeUrls(publicHost, options = {}) {

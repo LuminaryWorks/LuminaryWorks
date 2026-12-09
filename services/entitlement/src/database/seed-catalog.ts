@@ -197,8 +197,8 @@ export const VISTAREMOTE_ENTERPRISE_ONLY_FEATURES = [
 ] as const;
 
 /**
- * VistaCast ToC gauges. No Trial (`trialPolicy: disabled`); checkout stays
- * closed (`sellable: false`) until the product is ready to sell.
+ * VistaCast ToC gauges. No Trial (`trialPolicy: disabled`).
+ * Pro / Ultra membership and the shared AI point ladder are sellable.
  * Cloud Bridge, face/staff/fall/smoke, and production CV stay ungranted on ToC.
  */
 export const VISTACAST_PLAN_LIMITS = {
@@ -791,7 +791,7 @@ export const CATALOG: ProductSeed[] = [
     code: "vistacast",
     name: "VistaCast",
     trialPolicy: "disabled",
-    sellable: false,
+    sellable: true,
     features: [
       { code: "visual.event", name: "Visual event ingest", kind: "bool" },
       { code: "preview.p2p", name: "On-demand P2P preview", kind: "bool" },
@@ -916,7 +916,7 @@ export const CATALOG: ProductSeed[] = [
     code: "syncrobrain",
     name: "SyncroBrain",
     trialPolicy: "disabled",
-    sellable: false,
+    sellable: true,
     features: [
       { code: "console", name: "Operator console", kind: "bool" },
       { code: "mqtt", name: "MQTT device ingest", kind: "bool" },
@@ -1015,13 +1015,76 @@ export const SAMPLE_BUNDLE = {
 export type OfferingSeed = {
   sku: string;
   productCode: string;
-  planCode: "pro" | "ultra";
-  interval: "month" | "year";
+  planCode: "pro" | "ultra" | null;
+  interval: "month" | "year" | "once";
   currency: "CNY" | "USD";
   market: "CN" | "GLOBAL";
   amountMinor: number;
   active: boolean;
+  kind?: "subscription" | "course" | "ai_credit_pack" | "voice_pack";
+  /** Product points. 1 point = 1 wallet credit (1_000_000 micro). Usage prices stay on the Rate Card. */
+  resourceRef?: string | null;
 };
+
+/**
+ * Shared AI point ladder (BlockyEdu spec §2.1 / D12).
+ * CNY and USD use different point counts, so each pack is its own SKU
+ * (offerings are unique on revisionId + sku, not sku + currency).
+ * `resourceRef` is the product point count. Fulfillment grants
+ * `credits × 1_000_000` micro unless AI_CREDIT_GRANT_BY_SKU_JSON overrides the SKU.
+ * Face value stays 1 point = ¥0.01 / the USD ladder below. Products do not invent a second price.
+ */
+export const AI_CREDIT_PACK_LADDER = [
+  { suffix: "1000", currency: "CNY", market: "CN", amountMinor: 1000, credits: 1000 },
+  { suffix: "3100", currency: "CNY", market: "CN", amountMinor: 3000, credits: 3100 },
+  { suffix: "10800", currency: "CNY", market: "CN", amountMinor: 10000, credits: 10800 },
+  { suffix: "33000", currency: "CNY", market: "CN", amountMinor: 30000, credits: 33000 },
+  { suffix: "3000", currency: "USD", market: "GLOBAL", amountMinor: 499, credits: 3000 },
+  { suffix: "10000", currency: "USD", market: "GLOBAL", amountMinor: 1499, credits: 10000 },
+  { suffix: "30000", currency: "USD", market: "GLOBAL", amountMinor: 3999, credits: 30000 },
+] as const;
+
+export type AiCreditPackSeed = {
+  sku: string;
+  productCode: string;
+  currency: "CNY" | "USD";
+  market: "CN" | "GLOBAL";
+  amountMinor: number;
+  credits: number;
+};
+
+/** Products whose published catalog includes the shared point ladder. */
+export const AI_CREDIT_PACK_PRODUCT_CODES = [
+  "blockyedu",
+  "dataluminary",
+  "vistaremote",
+  "vistacast",
+  "syncrobrain",
+] as const;
+
+export function aiCreditPacksFor(productCode: string): AiCreditPackSeed[] {
+  return AI_CREDIT_PACK_LADDER.map((row) => ({
+    sku: `${productCode}.credits.${row.suffix}`,
+    productCode,
+    currency: row.currency,
+    market: row.market,
+    amountMinor: row.amountMinor,
+    credits: row.credits,
+  }));
+}
+
+export function findAiCreditPack(sku: string): AiCreditPackSeed | undefined {
+  const trimmed = sku.trim();
+  if (!trimmed) return undefined;
+  for (const productCode of AI_CREDIT_PACK_PRODUCT_CODES) {
+    const hit = aiCreditPacksFor(productCode).find((row) => row.sku === trimmed);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+/** @deprecated Prefer `aiCreditPacksFor("blockyedu")`. Kept for existing imports. */
+export const BLOCKYEDU_AI_CREDIT_PACKS = aiCreditPacksFor("blockyedu");
 
 /** Conservative Hosted list prices in minor units (fen / cents). Not market research. */
 export const CONSERVATIVE_OFFERING_PRICES = {
@@ -1035,11 +1098,51 @@ export const CONSERVATIVE_OFFERING_PRICES = {
   },
 } as const;
 
+type OfferingPriceTable = {
+  CNY: {
+    pro: { month: number; year: number };
+    ultra: { month: number; year: number };
+  };
+  USD: {
+    pro: { month: number; year: number };
+    ultra: { month: number; year: number };
+  };
+};
+
+/**
+ * Per-product list prices. Memberships are independent; DataLuminary and BlockyEdu
+ * must not share the same default sticker price.
+ */
+export const PRODUCT_OFFERING_PRICES: Record<string, OfferingPriceTable> = {
+  dataluminary: CONSERVATIVE_OFFERING_PRICES,
+  blockyedu: {
+    /** BlockyEdu spec/edu-membership-monetization-spec.md §2 (v0.3 / D12) */
+    CNY: {
+      pro: { month: 4900, year: 39900 },
+      ultra: { month: 19900, year: 159900 },
+    },
+    USD: {
+      pro: { month: 999, year: 7900 },
+      ultra: { month: 2499, year: 19900 },
+    },
+  },
+  vistaremote: CONSERVATIVE_OFFERING_PRICES,
+  doerflow: CONSERVATIVE_OFFERING_PRICES,
+  vistacast: CONSERVATIVE_OFFERING_PRICES,
+  syncrobrain: CONSERVATIVE_OFFERING_PRICES,
+};
+
+export function offeringPricesForProduct(productCode: string): OfferingPriceTable {
+  return PRODUCT_OFFERING_PRICES[productCode] ?? CONSERVATIVE_OFFERING_PRICES;
+}
+
 export const SELLABLE_OFFERING_PRODUCT_CODES = [
   "dataluminary",
   "blockyedu",
   "vistaremote",
   "doerflow",
+  "vistacast",
+  "syncrobrain",
 ] as const;
 
 export function buildSeedOfferings(
@@ -1047,6 +1150,7 @@ export function buildSeedOfferings(
 ): OfferingSeed[] {
   const offerings: OfferingSeed[] = [];
   for (const productCode of productCodes) {
+    const prices = offeringPricesForProduct(productCode);
     for (const planCode of ["pro", "ultra"] as const) {
       for (const interval of ["month", "year"] as const) {
         offerings.push(
@@ -1057,7 +1161,7 @@ export function buildSeedOfferings(
             interval,
             currency: "CNY",
             market: "CN",
-            amountMinor: CONSERVATIVE_OFFERING_PRICES.CNY[planCode][interval],
+            amountMinor: prices.CNY[planCode][interval],
             active: true,
           },
           {
@@ -1067,10 +1171,26 @@ export function buildSeedOfferings(
             interval,
             currency: "USD",
             market: "GLOBAL",
-            amountMinor: CONSERVATIVE_OFFERING_PRICES.USD[planCode][interval],
+            amountMinor: prices.USD[planCode][interval],
             active: true,
           },
         );
+      }
+    }
+    if ((AI_CREDIT_PACK_PRODUCT_CODES as readonly string[]).includes(productCode)) {
+      for (const pack of aiCreditPacksFor(productCode)) {
+        offerings.push({
+          sku: pack.sku,
+          productCode,
+          planCode: null,
+          interval: "once",
+          currency: pack.currency,
+          market: pack.market,
+          amountMinor: pack.amountMinor,
+          active: true,
+          kind: "ai_credit_pack",
+          resourceRef: String(pack.credits),
+        });
       }
     }
   }

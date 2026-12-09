@@ -115,7 +115,7 @@ describe("seed offerings", () => {
   it("prices only currently sellable products in CNY/USD month/year", () => {
     const products = new Set(SEED_OFFERINGS.map((row) => row.productCode));
     expect([...products].sort()).toEqual(
-      ["blockyedu", "dataluminary", "doerflow", "vistaremote"].sort(),
+      ["blockyedu", "dataluminary", "doerflow", "syncrobrain", "vistacast", "vistaremote"].sort(),
     );
     expect(SEED_OFFERINGS.every((row) => row.amountMinor > 0)).toBe(true);
     expect(SEED_OFFERINGS.every((row) => row.active)).toBe(true);
@@ -125,6 +125,70 @@ describe("seed offerings", () => {
     expect(SEED_OFFERINGS.find((row) => row.sku === "doerflow.ultra.year.USD")?.amountMinor).toBe(
       CONSERVATIVE_OFFERING_PRICES.USD.ultra.year,
     );
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.pro.month.CNY")?.amountMinor).toBe(
+      4900,
+    );
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.pro.year.CNY")?.amountMinor).toBe(
+      39900,
+    );
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.ultra.month.CNY")?.amountMinor).toBe(
+      19900,
+    );
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.ultra.year.CNY")?.amountMinor).toBe(
+      159900,
+    );
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.pro.month.USD")?.amountMinor).toBe(
+      999,
+    );
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.pro.year.USD")?.amountMinor).toBe(
+      7900,
+    );
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.ultra.month.USD")?.amountMinor).toBe(
+      2499,
+    );
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.ultra.year.USD")?.amountMinor).toBe(
+      19900,
+    );
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.credits.1000")).toMatchObject({
+      kind: "ai_credit_pack",
+      currency: "CNY",
+      amountMinor: 1000,
+      resourceRef: "1000",
+      interval: "once",
+      planCode: null,
+      active: true,
+    });
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.credits.30000")).toMatchObject({
+      kind: "ai_credit_pack",
+      currency: "USD",
+      amountMinor: 3999,
+      resourceRef: "30000",
+    });
+    expect(SEED_OFFERINGS.find((row) => row.sku === "dataluminary.credits.1000")).toMatchObject({
+      kind: "ai_credit_pack",
+      productCode: "dataluminary",
+      currency: "CNY",
+      amountMinor: 1000,
+      resourceRef: "1000",
+    });
+    expect(SEED_OFFERINGS.find((row) => row.sku === "vistacast.pro.month.CNY")?.amountMinor).toBe(
+      CONSERVATIVE_OFFERING_PRICES.CNY.pro.month,
+    );
+    expect(SEED_OFFERINGS.find((row) => row.sku === "syncrobrain.credits.1000")).toMatchObject({
+      kind: "ai_credit_pack",
+      productCode: "syncrobrain",
+      resourceRef: "1000",
+    });
+    expect(SEED_OFFERINGS.find((row) => row.sku === "vistaremote.credits.3000")).toMatchObject({
+      kind: "ai_credit_pack",
+      productCode: "vistaremote",
+      currency: "USD",
+      amountMinor: 499,
+      resourceRef: "3000",
+    });
+    expect(
+      SEED_OFFERINGS.find((row) => row.sku === "dataluminary.pro.month.USD")?.amountMinor,
+    ).not.toBe(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.pro.month.USD")?.amountMinor);
   });
 });
 

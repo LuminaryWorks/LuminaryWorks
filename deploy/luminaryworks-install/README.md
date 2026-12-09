@@ -28,7 +28,7 @@
 
 主机上会对 **勾中的** 项目：pull Hub 基础镜像 → 用 Dockerfile **build** → `compose up`。
 
-VistaCast / SyncroBrain 目前 `sellable=false`，仍在包里，默认不勾。
+VistaCast / SyncroBrain 会员可售、无 Trial。安装向导里默认不勾。
 
 ## 为什么 tar 只有约 80–90 MiB
 

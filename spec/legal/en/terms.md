@@ -14,7 +14,7 @@ LuminaryWorks does not endorse or warrant partner content, partner intellectual 
 
 LuminaryWorks may suspend or remove one partner product, or material on it, after a notice, a legal order, a partner-agreement breach, or a risk to the platform. That step does not suspend other partner products or the platform account service. A notice should identify the notifier, the partner product, the material, the right asserted, and a good-faith basis, and should be sent to admin@luminaryworks.dev and to the partner operator. The partner operator may send a counter-notice to the same platform address. Repeat notices about the same partner can lead to suspension of that partner only.
 
-VistaCast and SyncroBrain may appear in account configuration when enabled; they are not sold on this platform until marked sellable. There is **no permanent Free membership**. Without an active paid plan or an in-window Trial, you may sign in, view billing history, and use public demos only.
+VistaCast and SyncroBrain membership and AI point packs are sold on this platform. They do not include a Trial until a later published policy says otherwise. There is **no permanent Free membership**. Without an active paid plan or an in-window Trial, you may sign in, view billing history, and use public demos only.
 
 In these Terms, "Platform operator" means LuminaryWorks. "Partner operator" means the independent operator of a partner product. A sentence that says "the operator" without the word "partner" means the Platform operator.
 
@@ -37,11 +37,11 @@ Eligible products may offer a **single** Trial of **7 × 24 hours** per user per
 
 ## 5. Infrastructure disclosure (Pilot)
 
-Hosted object storage is a **single-node MinIO-compatible** service (AIStor Free or equivalent) with **no HA and no SLA**. A CDN, if used, does not remove your data from operator disks.
+Hosted object storage is **operator-hosted filesystem directories** (and optional later object buckets) served via a public base URL, with **no HA and no SLA** in the early Pilot. A CDN, if used, does not remove your data from operator disks.
 
 Shared Apache Doris analytics, if offered, is an **on-demand Pilot** capped far below vendor production guidance (combined FE+BE memory on the order of 6 GB / 25% of a 24 GB host). It may be slow, queued, or unavailable (`DORIS_DEMO_BUSY`). It is not a production warehouse SLA.
 
-Private deployments must not rely on redistribution of AIStor binaries inside product packs; the customer installs and accepts storage software separately or supplies their own endpoint.
+Private deployments must not rely on redistribution of AIStor or other restricted storage binaries inside product packs; the customer supplies a data directory and public URL (or their own storage endpoint).
 
 ## 6. Acceptable use
 

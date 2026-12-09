@@ -42,13 +42,27 @@ import {
   PACK_PRODUCT_PROJECT,
   packName,
 } from "./lib/pack-release.mjs";
-import {
-  assertPackExcludesObjectStorage,
-  objectStoragePackManifestNote,
-  shouldCopyObjectStoragePackFile,
-} from "./lib/object-storage.mjs";
 import { resolveProductPackCompose } from "./lib/scenario-pack.mjs";
 import { metaRoot, productDir } from "./lib/workspace.mjs";
+
+/** Offline packs never ship MinIO/AIStor; media uses host directories (deploy/media-files). */
+function objectStoragePackManifestNote() {
+  return {
+    included: false,
+    engine: "filesystem",
+    note: "Objects live under OBJECT_STORAGE_DATA_DIR; serve via PUBLIC_ENDPOINT. See deploy/media-files/README.md.",
+  };
+}
+
+function assertPackExcludesObjectStorage(images) {
+  const violations = (images || []).filter((image) =>
+    /minio|aistor/i.test(String(image || "")),
+  );
+  return {
+    ok: violations.length === 0,
+    violations: violations.map((image) => ({ image })),
+  };
+}
 
 function parseArgs(argv) {
   const options = {
@@ -339,16 +353,11 @@ function packControlPlane(options, platform, packArch) {
       if (existsSync(src)) cpSync(src, join(packDir, "deploy", "scripts", name));
     }
   }
-  const overlay = join(metaRoot, "deploy", "compose", "control-plane.object-storage.yaml");
-  if (existsSync(overlay)) {
-    cpSync(overlay, join(packDir, "deploy", "compose", "control-plane.object-storage.yaml"));
-  }
-  const objectStorageSrc = join(metaRoot, "deploy", "object-storage");
-  if (existsSync(objectStorageSrc)) {
-    for (const file of walkFiles(objectStorageSrc)) {
-      const rel = relative(objectStorageSrc, file);
-      if (!shouldCopyObjectStoragePackFile(rel)) continue;
-      const dest = join(packDir, "deploy", "object-storage", rel);
+  const mediaFilesSrc = join(metaRoot, "deploy", "media-files");
+  if (existsSync(mediaFilesSrc)) {
+    for (const file of walkFiles(mediaFilesSrc)) {
+      const rel = relative(mediaFilesSrc, file);
+      const dest = join(packDir, "deploy", "media-files", rel);
       mkdirSync(dirname(dest), { recursive: true });
       cpSync(file, dest);
     }

@@ -226,7 +226,8 @@
       "merchantToken": "加盟店トークン（任意、返金用）",
       "privateKey": "署名鍵（任意、返金用）",
       "polarProductId": "商品 UUID",
-      "priceId": "価格 id（pri_…）"
+      "priceId": "価格 id（pri_…）",
+      "productIdBySkuJson": "SKU → Creem 商品マップ（JSON）"
     },
     "capabilities": {
       "checkout": "チェックアウト",
@@ -321,7 +322,7 @@
       "okx_onchain": "OKX のオンチェーン決済です。API Key、Secret、Passphrase、受取アドレス、ネットワーク、このサービスの公開 HTTPS URL を入力します。",
       "bitpay": "BitPay の請求書です。POS トークンと HTTPS 通知 URL を入力します。返金には加盟店トークンと署名鍵も必要です。",
       "doerflow_credit": "DoerFlow のステーブルコイン台帳です。Service Key、Webhook 秘密、加盟店口座、チェーン id を入力します。中国本土の購入者には表示しません。",
-      "creem": "Creem は記録商人として税込で受け取ります。API Key、Webhook 秘密、商品 id を入力します。",
+      "creem": "Creem は記録商人として税込で受け取ります。API Key、Webhook 秘密、既定商品 id、任意の SKU→prod JSON を入力します。",
       "polar": "Polar の記録商人です。組織アクセストークン、Webhook 秘密、商品 UUID を入力します。",
       "paddle": "Paddle Billing の記録商人です。API Key、Webhook 秘密、価格 id（pri_）を入力します。",
       "manual": "決済の秘密情報は不要です。購入者向けのオフライン案内を書き、テスト後に有効化します。入金は運用者が確認します。",

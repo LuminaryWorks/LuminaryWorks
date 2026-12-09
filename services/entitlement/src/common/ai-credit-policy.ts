@@ -1,5 +1,9 @@
 import type { PlanCode, SubjectKind } from "./constants";
+import { findAiCreditPack } from "../database/seed-catalog";
 import { getQuotaPack } from "./voice-packs";
+
+/** 1 product point = 1 wallet credit. Rate Card still decides how many points a call costs. */
+export const MICRO_PER_PRODUCT_POINT = 1_000_000;
 
 export const AI_CREDIT_KINDS = ["topup", "subscription", "promo", "trial"] as const;
 export type AiCreditKind = (typeof AI_CREDIT_KINDS)[number];
@@ -83,6 +87,9 @@ export function planAiCreditGrant(
     if (voice?.ok) amountMicro = voice.amountMicro;
   }
   if (amountMicro == null) {
+    amountMicro = creditPackMicro(sku, input.order.metadata);
+  }
+  if (amountMicro == null) {
     return { ok: false, reason: `sku ${sku || "(empty)"} is not configured for AI credits` };
   }
 
@@ -121,7 +128,18 @@ function walletOwner(
   return null;
 }
 
+function creditPackMicro(sku: string, metadata?: Record<string, unknown> | null): number | null {
+  const pack = findAiCreditPack(sku);
+  if (pack && pack.credits > 0) return pack.credits * MICRO_PER_PRODUCT_POINT;
+  if (metadata?.offeringKind !== "ai_credit_pack") return null;
+  const raw = metadata.resourceRef;
+  const credits = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : NaN;
+  if (!Number.isSafeInteger(credits) || credits <= 0) return null;
+  return credits * MICRO_PER_PRODUCT_POINT;
+}
+
 function inferKind(input: AiCreditPlanInput): AiCreditKind {
+  if (input.order.metadata?.offeringKind === "ai_credit_pack") return "topup";
   if (input.order.metadata?.kind === "quota_pack") return "topup";
   const plans = input.products.map((item) => item.planCode);
   if (plans.length > 0 && plans.every((plan) => plan === "trial")) return "trial";

@@ -1,11 +1,14 @@
 import type { PlanCode } from "./constants";
 import { EntitlementException } from "./errors";
 
-export const BILLING_INTERVALS = ["month", "year"] as const;
+export const BILLING_INTERVALS = ["month", "year", "once"] as const;
 export type BillingInterval = (typeof BILLING_INTERVALS)[number];
 
 export const BILLING_MARKETS = ["CN", "GLOBAL"] as const;
 export type BillingMarket = (typeof BILLING_MARKETS)[number];
+
+export const OFFERING_KINDS = ["subscription", "course", "ai_credit_pack", "voice_pack"] as const;
+export type OfferingKind = (typeof OFFERING_KINDS)[number];
 
 export const OFFERING_PLAN_CODES = ["pro", "ultra"] as const;
 export type OfferingPlanCode = (typeof OFFERING_PLAN_CODES)[number];
@@ -25,7 +28,24 @@ export const CLIENT_PRICE_FIELDS = [
 ] as const;
 
 export function isBillingInterval(value: unknown): value is BillingInterval {
+  return value === "month" || value === "year" || value === "once";
+}
+
+export function isSubscriptionInterval(value: unknown): value is "month" | "year" {
   return value === "month" || value === "year";
+}
+
+export function isOfferingKind(value: unknown): value is OfferingKind {
+  return (
+    value === "subscription" ||
+    value === "course" ||
+    value === "ai_credit_pack" ||
+    value === "voice_pack"
+  );
+}
+
+export function isCourseSku(sku: string | null | undefined): boolean {
+  return Boolean(sku && /\.course\./i.test(sku));
 }
 
 export function isBillingMarket(value: unknown): value is BillingMarket {

@@ -10,10 +10,8 @@
  * Never deletes sibling consolidate backups or Docker volumes.
  *
  * Upload is optional. If PG_BACKUP_UPLOAD_COMMAND is set, it is run with
- * PG_BACKUP_DIR set. If PG_BACKUP_S3_ENDPOINT plus AISTOR_BACKUP_ACCESS_KEY and
- * AISTOR_BACKUP_SECRET_KEY are set and `mc` is on PATH, the directory is copied
- * to the backup-staging bucket. Missing upload config is not an error.
- * Passwords are not printed.
+ * PG_BACKUP_DIR set (e.g. `cp -a \"$PG_BACKUP_DIR\" /var/lib/luminary/backup-staging/`).
+ * Missing upload config is not an error. Passwords are not printed.
  */
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -70,31 +68,7 @@ function upload(dir, env) {
       console.log("upload hook finished");
     }
   }
-  const endpoint = env.PG_BACKUP_S3_ENDPOINT || "";
-  const access = env.AISTOR_BACKUP_ACCESS_KEY || "";
-  const secret = env.AISTOR_BACKUP_SECRET_KEY || "";
-  if (!endpoint || !access || !secret) {
-    console.log("object-storage upload not configured (skipped)");
-    return;
-  }
-  const mc = spawnSync("mc", ["--version"], { encoding: "utf8" });
-  if (mc.error?.code === "ENOENT" || mc.status !== 0) {
-    console.log("object-storage credentials present but mc is not installed (skipped)");
-    return;
-  }
-  const bucket = env.PG_BACKUP_S3_BUCKET || "backup-staging";
-  const scheme = endpoint.startsWith("http://") ? "http" : "https";
-  const host = endpoint.replace(/^https?:\/\//, "").replace(/\/$/, "");
-  const alias = `lwbackup/${bucket}/pg/${dir.split("/").at(-1)}`;
-  const result = spawnSync("mc", ["cp", "--recursive", dir, alias], {
-    env: { ...process.env, MC_HOST_lwbackup: `${scheme}://${access}:${secret}@${host}` },
-    encoding: "utf8",
-  });
-  if (result.status !== 0) {
-    console.error(`mc upload failed (dumps kept): ${redact(result.stderr || result.stdout || "")}`);
-    return;
-  }
-  console.log(`uploaded to ${bucket}`);
+  console.log("backup upload hook not set (dumps kept on disk)");
 }
 
 async function main() {

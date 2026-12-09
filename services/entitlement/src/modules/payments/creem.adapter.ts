@@ -2,7 +2,11 @@ import { createHmac } from "node:crypto";
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import { hmacSha256Hex, safeEqualString } from "../../common/crypto";
 import { EntitlementException } from "../../common/errors";
-import { assertCreemCredentials } from "../../common/payment-credentials";
+import {
+  assertCreemCredentials,
+  parseCreemProductIdBySku,
+  resolveCreemProductId,
+} from "../../common/payment-credentials";
 import { redactPaymentSecrets } from "../../common/payment-crypto";
 import { defaultCapabilities } from "../../common/payment-providers";
 import type {
@@ -29,7 +33,8 @@ import {
 } from "./payment-runtime";
 
 const CREEM_MAX_AGE_MS = 5 * 60 * 1000;
-const CREEM_CHECKOUT_HOSTS = new Set(["checkout.creem.io"]);
+/** Live hosted checkout + test-mode pages under creem.io/test/checkout/… */
+const CREEM_CHECKOUT_HOSTS = new Set(["checkout.creem.io", "creem.io", "www.creem.io"]);
 
 /**
  * Creem webhook signature (Merchant of Record).
@@ -96,13 +101,18 @@ export class CreemPaymentAdapter implements PaymentAdapter {
         "Creem checkout requires successUrl (order returnUrl or credentials)",
       );
     }
+    const productId = resolveCreemProductId(creds, input.offeringSku);
     const created = await this.api(input.config, creds, "POST", "/checkouts", {
-      product_id: creds.productId,
+      product_id: productId,
       request_id: input.orderId,
       units: 1,
       custom_price: input.amountCents,
       success_url: successUrl,
-      metadata: { orderId: input.orderId, attemptId: input.attemptId },
+      metadata: {
+        orderId: input.orderId,
+        attemptId: input.attemptId,
+        offeringSku: input.offeringSku ?? null,
+      },
     });
     const id = stringField(created, "id");
     const url = stringField(created, "checkout_url");
@@ -299,6 +309,9 @@ export class CreemPaymentAdapter implements PaymentAdapter {
       diagnostics.apiKeyLastFour = creds.apiKey.slice(-4);
       diagnostics.webhookSecretLastFour = creds.webhookSecret.slice(-4);
       diagnostics.productIdLastFour = creds.productId.slice(-4);
+      diagnostics.productIdBySkuCount = creds.productIdBySkuJson
+        ? Object.keys(parseCreemProductIdBySku(creds.productIdBySkuJson)).length
+        : 0;
       if (opts?.remote) {
         await this.api(config, creds, "GET", "/products/search");
         diagnostics.remoteTested = true;
@@ -481,6 +494,16 @@ export class CreemPaymentAdapter implements PaymentAdapter {
         "PAYMENT_PROVIDER_UNAVAILABLE",
         "Creem checkout URL is not an official hosted checkout host",
       );
+    }
+    // Apex creem.io is only valid for hosted checkout paths (incl. /test/checkout/).
+    if (host === "creem.io" || host === "www.creem.io") {
+      const path = parsed.pathname.toLowerCase();
+      if (!path.includes("/checkout")) {
+        throw new EntitlementException(
+          "PAYMENT_PROVIDER_UNAVAILABLE",
+          "Creem checkout URL path must be an official checkout page",
+        );
+      }
     }
   }
 }

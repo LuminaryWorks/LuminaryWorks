@@ -41,12 +41,25 @@ describe("payment-providers", () => {
         apiKey: "creem_test_fixtureapikeyvalue",
         webhookSecret: "creem_whsec_fixture_secret",
         productId: "prod_fixtureProduct01",
+        productIdBySkuJson: "",
         successUrl: "",
       }),
     ).toEqual({
       apiKey: "creem_test_fixtureapikeyvalue",
       webhookSecret: "creem_whsec_fixture_secret",
       productId: "prod_fixtureProduct01",
+    });
+    expect(
+      buildCredentialsObject("creem", {
+        apiKey: "creem_test_fixtureapikeyvalue",
+        webhookSecret: "creem_whsec_fixture_secret",
+        productId: "prod_fixtureProduct01",
+        productIdBySkuJson:
+          '{"dataluminary.pro.month.USD":"prod_fixtureProductDl"}',
+      }),
+    ).toMatchObject({
+      productIdBySkuJson:
+        '{"dataluminary.pro.month.USD":"prod_fixtureProductDl"}',
     });
   });
 

@@ -24,9 +24,7 @@ import { dirname, join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseDotEnv } from "./init-scenario-env.mjs";
 import {
-  assertObjectStorageRemotePreflight,
   hostedComposeBuildRefusal,
-  objectStorageProfileRequested,
   probeUrls,
   renderControlPlaneEnv,
   RSYNC_EXCLUDES,
@@ -345,17 +343,14 @@ function ensureRemoteControlPlaneEnv(options) {
   ]) {
     if (!env[key]) throw new Error(`control-plane.env missing ${key}`);
   }
-  assertObjectStorageRemotePreflight(env);
   return env;
 }
 
 function composeUpControlPlane(options, env = {}) {
-  const extra = objectStorageProfileRequested(env)
-    ? " -f deploy/compose/control-plane.object-storage.yaml --profile object-storage"
-    : "";
+  void env;
   const cmd = [
     `cd ${options.remoteDir}`,
-    `docker compose --env-file deploy/env/control-plane.env -f deploy/compose/control-plane.yaml${extra} up -d --build`,
+    `docker compose --env-file deploy/env/control-plane.env -f deploy/compose/control-plane.yaml up -d --build`,
   ].join(" && ");
   ssh(options, cmd);
 }

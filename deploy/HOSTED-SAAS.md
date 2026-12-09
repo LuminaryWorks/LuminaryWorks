@@ -1,9 +1,9 @@
 # Hosted SaaS 单 VPS 生产验收
 
-给 **OVH VPS-4（24 GiB / 200 GiB NVMe）** 上的公网 SaaS：控制面 + 对象存储 + 可选 Doris Pilot。  
+给 **OVH VPS-4（24 GiB / 200 GiB NVMe）** 上的公网 SaaS：控制面 + 本地媒体目录 + 可选 Doris Pilot。  
 产品 Compose 仍然各自独立；本页只验收 **控制面、支付、存储水位、试用清理和回滚**。
 
-规范：[spec/decisions/2026-09-storage-doris-payment.md](../spec/decisions/2026-09-storage-doris-payment.md) · [spec/payment-platform.md](../spec/payment-platform.md)。  
+规范：[spec/decisions/2026-09-storage-doris-payment.md](../spec/decisions/2026-09-storage-doris-payment.md) §0 · [spec/payment-platform.md](../spec/payment-platform.md)。  
 实验室口令不要写进本合同。安装顺序见 [HANDBOOK.md](HANDBOOK.md)。
 
 静态契约（不启容器）:
@@ -11,7 +11,7 @@
 ```bash
 pnpm preflight:hosted-saas
 pnpm preflight:control-plane --stage production --strict
-pnpm preflight:object-storage --strict
+pnpm storage:status -- --data-path /var/lib/luminary/object-storage
 ```
 
 ## 1. 边缘与身份
@@ -31,13 +31,13 @@ pnpm preflight:object-storage --strict
 - [ ] 无效签名、旧时间戳、重复事件、金额/币种不匹配均被拒绝（sandbox fixture 已覆盖）
 - [ ] 未签约渠道保持 `enabled=false`，超管页不得显示为可用
 
-## 3. MinIO AIStor Free
+## 3. 媒体目录（media-files）
 
-- [ ] Overlay 已启用；镜像 digest/`RELEASE` 已确认；许可证文件存在且未进 Git / 离线包
-- [ ] API / Console 仅 loopback；公共缩略图走 CDN 签名 URL，录像桶保持私有
-- [ ] 桶配额合计 ≤ 120 GiB；水位 70% 停新 Trial 录像、80% 停全部 Trial 上传、90% 停非删除写入
-- [ ] 故障演练：停 `object-storage` 后产品 `/ready` 降级而不是拖垮 Entitlement
-- [ ] 进程重启后 bucket / policy / 用量仍在
+- [ ] `OBJECT_STORAGE_DATA_DIR` 已挂独立卷；布局 `{DATA_DIR}/{bucket}/{key}`（见 [media-files/README.md](media-files/README.md)）
+- [ ] `OBJECT_STORAGE_PUBLIC_ENDPOINT` 经 Caddy/nginx/APISIX 静态托管；VOD 仍走 media-gateway 签名
+- [ ] 磁盘水位合计 ≤ 120 GiB；70% 停新 Trial 录像、80% 停全部 Trial 上传、90% 停非删除写入（`pnpm storage:status`）
+- [ ] 故障演练：静态入口不可用时产品 `/ready` 降级而不是拖垮 Entitlement
+- [ ] 主机重启后目录与对象键仍在
 
 ## 4. Doris Pilot
 
@@ -51,14 +51,14 @@ pnpm preflight:object-storage --strict
 - [ ] 中英文《服务条款》《隐私》《Trial 与数据删除》已挂在注册与 Trial 激活勾选处
 - [ ] T-3 / T-1 通知；到期立即 402；`trial.purge` HMAC 可重放
 - [ ] 升级付费会取消清理；付款晚于物理删除不得伪造恢复
-- [ ] VistaCast / SyncroBrain 保持 `sellable=false`，无 Trial CTA
+- [ ] VistaCast / SyncroBrain 会员与点数包 `sellable=true`，无 Trial CTA；`ENTITLEMENT_MODE=off` 时收银台关闭
 
 ## 6. 备份与回滚
 
-- [ ] 控制面库、产品库、MinIO 卷分别 `pg_dump` / 快照
+- [ ] 控制面库、产品库、媒体数据目录分别 `pg_dump` / 快照
 - [ ] N-1 镜像 tag 可 `compose up` 回滚；迁移向前兼容
 - [ ] 演练一次 restore：订单、订阅、政策接受记录仍在，Trial 对象不再出现
 
 ## 7. 单机容量诚实标注
 
-本机是 **Pilot**：MinIO 无 HA、Doris 无 SLA。超管容量页只读探针，不承诺多租户生产集群。用户文档必须写清这一点。
+本机是 **Pilot**：媒体目录无 HA、Doris 无 SLA。超管容量页只读探针，不承诺多租户生产集群。用户文档必须写清这一点。

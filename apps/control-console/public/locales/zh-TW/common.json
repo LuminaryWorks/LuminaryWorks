@@ -226,7 +226,8 @@
       "merchantToken": "商戶 Token（可選，用於退款）",
       "privateKey": "簽章私鑰（可選，用於退款）",
       "polarProductId": "產品 UUID",
-      "priceId": "價格 id（pri_…）"
+      "priceId": "價格 id（pri_…）",
+      "productIdBySkuJson": "SKU → Creem 商品對應（JSON）"
     },
     "capabilities": {
       "checkout": "結賬",
@@ -321,7 +322,7 @@
       "okx_onchain": "OKX 鏈上收銀台。填寫 API Key、Secret、Passphrase、收款地址、網路，以及本支付服務的公開 HTTPS 網址。",
       "bitpay": "BitPay 帳單。填寫 POS Token 和 HTTPS 通知網址。退款還需要商戶 Token 和簽章私鑰。",
       "doerflow_credit": "DoerFlow 穩定幣帳本。填寫 Service Key、Webhook 金鑰、商戶帳戶和鏈 id。中國大陸買家不可用。",
-      "creem": "Creem 作為記錄商戶代收並計稅。填寫 API Key、Webhook 金鑰和 Creem 產品 id。",
+      "creem": "Creem 作為記錄商家含稅收款。填入 API Key、Webhook 密鑰、預設商品 id，可選 SKU→prod JSON 對應。",
       "polar": "Polar 記錄商戶。填寫組織存取權杖、Webhook 金鑰和 Polar 產品 UUID。",
       "paddle": "Paddle Billing 記錄商戶。填寫 API Key、Webhook 金鑰和價格 id（pri_）。",
       "manual": "不需要支付金鑰。寫下買家看到的線下付款說明，測試通過後再啟用。每筆由營運確認。",

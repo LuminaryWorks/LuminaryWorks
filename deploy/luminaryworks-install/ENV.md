@@ -72,7 +72,7 @@ BlockyEdu 课包用 `products.blockyedu.seed`，不要写到 Identity 账号文�
 
 ## 不要开
 
-对象存储、`--profile ai`、`--profile observability`。`AISTOR_*` 保持空。
+媒体目录（`OBJECT_STORAGE_DATA_DIR`）、`--profile ai`、`--profile observability`。不要启用已移除的 MinIO/AIStor profile。
 
 ## 安全组
 

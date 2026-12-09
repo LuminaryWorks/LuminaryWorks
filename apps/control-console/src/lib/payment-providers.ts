@@ -222,6 +222,11 @@ export const STRUCTURED_CREDENTIAL_FIELDS: Partial<
     },
     { key: "productId", labelKey: "providers.fields.productId" },
     {
+      key: "productIdBySkuJson",
+      labelKey: "providers.fields.productIdBySkuJson",
+      optional: true,
+    },
+    {
       key: "successUrl",
       labelKey: "providers.fields.successUrl",
       optional: true,

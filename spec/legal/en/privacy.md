@@ -33,18 +33,18 @@ We do not use payment adapters that require our servers to collect card PAN/CVV.
 | Data | Retention |
 |------|-----------|
 | Logto identity, orders, payments, audit, Trial redemption/usage records | Kept after Trial expiry for billing, fraud, and legal record-keeping |
-| Trial **product** data (including MinIO objects and shared Doris tables created for that Trial) | Deleted asynchronously after `endsAt` as in [Trial and Data Deletion](./trial-data-deletion.md) |
+| Trial **product** data (including object-directory files and shared Doris tables created for that Trial) | Deleted asynchronously after `endsAt` as in [Trial and Data Deletion](./trial-data-deletion.md) |
 | Paid product data | For the subscription term and any documented grace; not a permanent Free archive |
 
 There is **no permanent Free tier** that keeps product workspaces forever without a paid plan or in-window Trial.
 
 ## 4. Storage and subprocessors (disclosure)
 
-Object bytes are stored on **operator-hosted MinIO-compatible** disks (single-node Pilot; no public-cloud S3/R2 as the system of record). A CDN does not mean the object has left operator storage.
+Object bytes are stored on **operator-hosted disks** as filesystem directories (early Pilot; later may use a public-cloud bucket as the static origin while keeping the same keys). A CDN does not mean the object has left operator storage.
 
 Shared Doris, if used, runs as a memory-capped Pilot on the same or designated demo host.
 
-Payment providers (Alipay, PayPal, WeChat Pay, UnionPay, Stripe, Coinbase, OKX, BitPay, or Manual) receive only what is required to complete a charge. Private customers who bring their own MinIO endpoint are responsible for that environment.
+Payment providers (Alipay, PayPal, WeChat Pay, UnionPay, Stripe, Coinbase, OKX, BitPay, or Manual) receive only what is required to complete a charge. Private customers who bring their own data directory or storage endpoint are responsible for that environment.
 
 ## 5. Sharing
 

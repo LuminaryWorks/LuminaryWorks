@@ -21,6 +21,8 @@ export function toPublicOffering(offering: OfferingEntity) {
     currency: offering.currency,
     amountMinor: offering.amountMinor,
     market: offering.market,
+    kind: offering.kind ?? "subscription",
+    resourceRef: offering.resourceRef ?? null,
     active: offering.active,
     catalogRevisionId: offering.revisionId,
   };

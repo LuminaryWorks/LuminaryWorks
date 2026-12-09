@@ -18,7 +18,7 @@
 |------|--------|
 | DataLuminary、BlockyEdu、VistaRemote | 每用户每产品一次：**7×24 小时** |
 | DoerFlow | **无 Trial**（`trialPolicy=disabled`） |
-| VistaCast、SyncroBrain | 就绪前不可售；**在后续正式政策另行规定之前不发放 Trial** |
+| VistaCast、SyncroBrain | 会员与点数包可售；**在后续正式政策另行规定之前不发放 Trial** |
 
 企业合同与有效私有 License 上下文不发放 ToC Trial。
 
@@ -58,7 +58,7 @@
 - 该 Trial 下创建的产品私有记录
 - 同步任务与检查点
 - 该 Trial 的共享 Doris 演示表 / 数据
-- 该 Trial 的 MinIO 兼容对象与上传（录像、媒体、附件）
+- 该 Trial 的对象目录文件与上传（录像、媒体、附件）
 
 **保留：**
 
@@ -69,7 +69,7 @@
 
 ## 8. Pilot 基础设施
 
-Trial 媒体与文件位于 **无 SLA 的单节点** 对象存储。共享 Doris 为低于厂商最低内存建议的 **Pilot**。容量限制或磁盘水位可能在 `endsAt` 之前停止新的 Trial 上传。这不延长 Trial，也不构成免费归档。
+Trial 媒体与文件位于运营方托管目录（早期 Pilot），**无 SLA**。共享 Doris 为低于厂商最低内存建议的 **Pilot**。容量限制或磁盘水位可能在 `endsAt` 之前停止新的 Trial 上传。这不延长 Trial，也不构成免费归档。
 
 ## 9. 版本
 

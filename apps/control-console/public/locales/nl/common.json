@@ -226,7 +226,8 @@
       "merchantToken": "Handelaarstoken (optioneel, voor terugbetaling)",
       "privateKey": "Ondertekeningssleutel (optioneel, voor terugbetaling)",
       "polarProductId": "Product-UUID",
-      "priceId": "Prijs-id (pri_…)"
+      "priceId": "Prijs-id (pri_…)",
+      "productIdBySkuJson": "SKU → Creem-productkaart (JSON)"
     },
     "capabilities": {
       "checkout": "Afrekenen",
@@ -321,7 +322,7 @@
       "okx_onchain": "OKX on-chain checkout. API-key, geheim, passphrase, ontvangstadres, netwerk en de openbare HTTPS-URL van deze dienst.",
       "bitpay": "BitPay-factuur. POS-token en HTTPS-meldings-URL. Terugbetalingen vragen ook het handelaarstoken en de ondertekeningssleutel.",
       "doerflow_credit": "DoerFlow-stablecoinboek. Service key, webhookgeheim, handelaarsrekening en chain-id. Verborgen in vasteland China.",
-      "creem": "Creem int als merchant of record, inclusief belasting. API-key, webhookgeheim en product-id.",
+      "creem": "Creem int als merchant of record, inclusief belasting. API-key, webhookgeheim, standaard product-id, optionele SKU→prod JSON.",
       "polar": "Polar merchant of record. Organisatietoken, webhookgeheim en product-UUID.",
       "paddle": "Paddle Billing merchant of record. API-key, webhookgeheim en prijs-id (pri_).",
       "manual": "Geen betaalgeheim. Schrijf de offline instructies, test, en schakel daarna in. Een operator bevestigt elke betaling.",

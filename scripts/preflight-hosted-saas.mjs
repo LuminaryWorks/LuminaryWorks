@@ -6,7 +6,7 @@
  *
  * Does not start containers. Pair with:
  *   pnpm preflight:control-plane --stage production --strict
- *   pnpm preflight:object-storage
+ *   pnpm storage:status -- --data-path /var/lib/luminary/object-storage
  * and the live drills in deploy/HOSTED-SAAS.md.
  */
 import { checkHostedSaasAcceptance, formatHostedSaasIssues } from "./lib/hosted-saas-acceptance.mjs";

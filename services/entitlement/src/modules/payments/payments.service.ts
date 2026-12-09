@@ -209,6 +209,7 @@ export class PaymentsService {
         amountCents: prepared.order.amountCents,
         currency: prepared.order.currency,
         subjectId: prepared.order.subjectId,
+        offeringSku: prepared.order.offeringSku,
         returnUrl: prepared.order.returnUrl,
         metadata: prepared.order.metadata,
         config: providerConfig,

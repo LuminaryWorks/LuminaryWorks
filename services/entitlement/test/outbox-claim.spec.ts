@@ -4,6 +4,7 @@ import {
   leaseExpiresAt,
   nextStatusAfterFailure,
   OUTBOX_CLAIM_SQL,
+  rowsFromQueryResult,
 } from "../src/modules/notify/outbox-claim";
 import { outboxBackoffSeconds, trialNotifyDedupeKey } from "../src/modules/notify/outbox-policy";
 
@@ -92,5 +93,13 @@ describe("outbox multi-instance claim", () => {
         new Date("2026-07-05T00:00:00.000Z"),
       ),
     ).toBe("u1:blockyedu:trial.expiring:2026-07-05");
+  });
+
+  it("unwraps TypeORM [rows, rowCount] query results", () => {
+    const row = { id: "a", event_type: "trial.expired" };
+    expect(rowsFromQueryResult([[row], 1])).toEqual([row]);
+    expect(rowsFromQueryResult([[], 0])).toEqual([]);
+    expect(rowsFromQueryResult([row])).toEqual([row]);
+    expect(rowsFromQueryResult(null)).toEqual([]);
   });
 });
