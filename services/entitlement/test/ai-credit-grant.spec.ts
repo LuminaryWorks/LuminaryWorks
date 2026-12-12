@@ -224,7 +224,7 @@ describe("fulfillPaidOrderTx ai.credit.grant", () => {
   it("grants catalog points for an ai_credit_pack without a sku map", async () => {
     const order = baseOrder({
       id: "ord-credits",
-      offeringSku: "blockyedu.credits.1000",
+      offeringSku: "blockyedu.credits.5200",
       currency: "CNY",
       metadata: { kind: "offering", offeringKind: "ai_credit_pack" },
     });
@@ -235,7 +235,7 @@ describe("fulfillPaidOrderTx ai.credit.grant", () => {
     expect(fulfilled?.status).toBe("fulfilled");
     const payload = ofType(saved, "ai.credit.grant")[0]?.payload as AiCreditGrantPayload;
     expect(payload).toMatchObject({
-      amountMicro: 1000 * 1_000_000,
+      amountMicro: 5200 * 1_000_000,
       currency: "CNY",
       kind: "topup",
       restrictTo: { productCodes: ["blockyedu"] },
@@ -249,12 +249,12 @@ describe("fulfillPaidOrderTx ai.credit.grant", () => {
     const order = baseOrder({
       id: "ord-dl-credits",
       productCode: "dataluminary",
-      offeringSku: "dataluminary.credits.3100",
+      offeringSku: "dataluminary.credits.10800",
       currency: "CNY",
       metadata: {
         kind: "offering",
         offeringKind: "ai_credit_pack",
-        resourceRef: "3100",
+        resourceRef: "10800",
       },
     });
     const { saved, manager } = harness(order);
@@ -264,7 +264,7 @@ describe("fulfillPaidOrderTx ai.credit.grant", () => {
     expect(fulfilled?.status).toBe("fulfilled");
     const payload = ofType(saved, "ai.credit.grant")[0]?.payload as AiCreditGrantPayload;
     expect(payload).toMatchObject({
-      amountMicro: 3100 * 1_000_000,
+      amountMicro: 10800 * 1_000_000,
       currency: "CNY",
       kind: "topup",
       restrictTo: { productCodes: ["dataluminary"] },

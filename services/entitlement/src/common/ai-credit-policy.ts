@@ -117,7 +117,7 @@ export function planAiCreditGrant(
   };
 }
 
-function walletOwner(
+export function walletOwner(
   subjectKind: SubjectKind,
   subjectId: string,
 ): AiCreditGrantPayload["walletOwner"] | null {

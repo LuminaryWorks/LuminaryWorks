@@ -73,6 +73,8 @@ export interface EntitlementConfig {
    * AI Platform internal base URL. Empty means deliverAiCredit no-ops (warn + sent)
    * so a lab without the ai profile does not dead-letter credit events.
    */
+  /** C6 monthly point grants; 0 disables the scheduler. */
+  aiCreditPeriodicIntervalMs: number;
   aiPlatformBaseUrl: string;
   /** Sent as x-service-key. Required to be non-empty only when aiPlatformBaseUrl is set. */
   aiPlatformInternalServiceKey: string;
@@ -172,6 +174,7 @@ export default registerAs("entitlement", (): EntitlementConfig => {
       process.env.ENTITLEMENT_ORDER_FULFILLED_TARGETS,
     ),
     orderFulfilledTimeoutMs: Number(process.env.ENTITLEMENT_ORDER_FULFILLED_TIMEOUT_MS ?? 15000),
+    aiCreditPeriodicIntervalMs: Number(process.env.ENTITLEMENT_AI_CREDIT_PERIODIC_MS ?? 3_600_000),
     aiPlatformBaseUrl: process.env.AI_PLATFORM_BASE_URL?.trim() ?? "",
     aiPlatformInternalServiceKey: process.env.AI_PLATFORM_INTERNAL_SERVICE_KEY?.trim() ?? "",
     paymentConfigMasterKey: process.env.PAYMENT_CONFIG_MASTER_KEY?.trim() || undefined,

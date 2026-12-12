@@ -149,42 +149,78 @@ describe("seed offerings", () => {
     expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.ultra.year.USD")?.amountMinor).toBe(
       19900,
     );
-    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.credits.1000")).toMatchObject({
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.credits.5200")).toMatchObject({
       kind: "ai_credit_pack",
       currency: "CNY",
-      amountMinor: 1000,
-      resourceRef: "1000",
+      amountMinor: 5000,
+      resourceRef: "5200",
       interval: "once",
       planCode: null,
       active: true,
     });
-    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.credits.30000")).toMatchObject({
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.credits.125000")).toMatchObject({
+      kind: "ai_credit_pack",
+      currency: "CNY",
+      amountMinor: 100000,
+      resourceRef: "125000",
+    });
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.credits.6500")).toMatchObject({
       kind: "ai_credit_pack",
       currency: "USD",
-      amountMinor: 3999,
-      resourceRef: "30000",
+      amountMinor: 1000,
+      resourceRef: "6500",
     });
-    expect(SEED_OFFERINGS.find((row) => row.sku === "dataluminary.credits.1000")).toMatchObject({
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.credits.85000")).toMatchObject({
+      kind: "ai_credit_pack",
+      currency: "USD",
+      amountMinor: 10000,
+      resourceRef: "85000",
+    });
+    expect(SEED_OFFERINGS.find((row) => row.sku === "blockyedu.credits.500000")).toMatchObject({
+      kind: "ai_credit_pack",
+      currency: "USD",
+      amountMinor: 50000,
+      resourceRef: "500000",
+    });
+    expect(
+      SEED_OFFERINGS.filter(
+        (row) => row.productCode === "blockyedu" && row.kind === "ai_credit_pack" && row.currency === "USD",
+      ),
+    ).toHaveLength(6);
+    expect(
+      SEED_OFFERINGS.filter(
+        (row) => row.productCode === "blockyedu" && row.kind === "ai_credit_pack" && row.currency === "CNY",
+      ),
+    ).toHaveLength(6);
+    expect(SEED_OFFERINGS.find((row) => row.sku === "dataluminary.credits.5200")).toMatchObject({
       kind: "ai_credit_pack",
       productCode: "dataluminary",
       currency: "CNY",
-      amountMinor: 1000,
-      resourceRef: "1000",
+      amountMinor: 5000,
+      resourceRef: "5200",
     });
-    expect(SEED_OFFERINGS.find((row) => row.sku === "vistacast.pro.month.CNY")?.amountMinor).toBe(
-      CONSERVATIVE_OFFERING_PRICES.CNY.pro.month,
-    );
-    expect(SEED_OFFERINGS.find((row) => row.sku === "syncrobrain.credits.1000")).toMatchObject({
+    const priceOf = (sku: string): number | undefined =>
+      SEED_OFFERINGS.find((row) => row.sku === sku)?.amountMinor;
+    // Independent per-product price sheets (2026-12 repricing).
+    expect(priceOf("vistaremote.pro.month.USD")).toBe(1299);
+    expect(priceOf("vistaremote.ultra.year.USD")).toBe(34900);
+    expect(priceOf("vistacast.pro.month.USD")).toBe(1499);
+    expect(priceOf("vistacast.ultra.year.USD")).toBe(59900);
+    expect(priceOf("vistacast.pro.month.CNY")).toBe(10900);
+    expect(priceOf("syncrobrain.pro.year.USD")).toBe(29900);
+    expect(priceOf("syncrobrain.ultra.month.USD")).toBe(14900);
+    expect(priceOf("syncrobrain.ultra.year.CNY")).toBe(1099000);
+    expect(SEED_OFFERINGS.find((row) => row.sku === "syncrobrain.credits.5200")).toMatchObject({
       kind: "ai_credit_pack",
       productCode: "syncrobrain",
-      resourceRef: "1000",
+      resourceRef: "5200",
     });
-    expect(SEED_OFFERINGS.find((row) => row.sku === "vistaremote.credits.3000")).toMatchObject({
+    expect(SEED_OFFERINGS.find((row) => row.sku === "vistaremote.credits.6500")).toMatchObject({
       kind: "ai_credit_pack",
       productCode: "vistaremote",
       currency: "USD",
-      amountMinor: 499,
-      resourceRef: "3000",
+      amountMinor: 1000,
+      resourceRef: "6500",
     });
     expect(
       SEED_OFFERINGS.find((row) => row.sku === "dataluminary.pro.month.USD")?.amountMinor,

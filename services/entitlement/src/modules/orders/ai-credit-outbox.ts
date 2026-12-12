@@ -1,6 +1,10 @@
 import { Logger } from "@nestjs/common";
 import { QueryFailedError, type EntityManager } from "typeorm";
-import { planAiCreditGrant, type AiCreditPlanInput } from "../../common/ai-credit-policy";
+import {
+  planAiCreditGrant,
+  type AiCreditGrantPayload,
+  type AiCreditPlanInput,
+} from "../../common/ai-credit-policy";
 import { OutboxEventEntity } from "../../database/entities/outbox-event.entity";
 
 const logger = new Logger("AiCreditOutbox");
@@ -39,6 +43,25 @@ export async function enqueueAiCreditGrant(
     dedupeKey,
     payload: planned.payload as unknown as Record<string, unknown>,
   });
+}
+
+/**
+ * C6 periodic grant. The caller owns the dedupe key (`ai.credit.grant:sub:{id}:{YYYY-MM}`);
+ * AI Platform dedupes again on payload.orderId. Returns false when the period was already queued.
+ */
+export async function enqueuePeriodicAiCreditGrant(
+  manager: EntityManager,
+  dedupeKey: string,
+  payload: AiCreditGrantPayload,
+): Promise<boolean> {
+  const existing = await manager.findOne(OutboxEventEntity, { where: { dedupeKey } });
+  if (existing) return false;
+  await saveOutbox(manager, {
+    eventType: "ai.credit.grant",
+    dedupeKey,
+    payload: payload as unknown as Record<string, unknown>,
+  });
+  return true;
 }
 
 /**
@@ -96,7 +119,9 @@ export async function enqueueAiCreditRevokePartial(
   }
   const grantMicro = grant.payload?.amountMicro;
   if (typeof grantMicro !== "number" || !Number.isSafeInteger(grantMicro) || grantMicro <= 0) {
-    logger.warn(`Skipping partial ai.credit.revoke for order ${orderId}: grant amountMicro missing`);
+    logger.warn(
+      `Skipping partial ai.credit.revoke for order ${orderId}: grant amountMicro missing`,
+    );
     return;
   }
   const targetMicro = Math.floor((grantMicro * netRefundedCents) / orderAmountCents);

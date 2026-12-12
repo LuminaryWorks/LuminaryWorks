@@ -193,7 +193,7 @@ Outbox delivery (not a silent “No handler” mark-sent):
 
 VistaRemote ingress: `POST /api/v1/commerce/webhooks/entitlement` with product `ENTITLEMENT_WEBHOOK_SECRET` equal to `TARGETS.vistaremote.secret`. PSP merchant notify stays on Entitlement `POST /v1/payments/webhooks/:provider/:configId` (see `deploy/PAYMENTS.md`).
 
-Current legal version defaults to `lw-legal-v2026-11-07` (`ENTITLEMENT_LEGAL_POLICY_VERSION`). `POST /v1/trials/ensure` returns `TRIAL_POLICY_NOT_ACCEPTED` (400) until Terms, Privacy, and Trial-deletion for that version are accepted. Subject is always the verified token `sub` (or `X-Act-As-Subject` for service/admin). Disabled-trial products (DoerFlow / VistaCast / SyncroBrain) still fail with `PRODUCT_TRIAL_DISABLED` before any acceptance write. Enterprise and private-license skip paths still skip Trial without requiring a new accept.
+Current legal version defaults to `lw-legal-v2026-11-07` (`ENTITLEMENT_LEGAL_POLICY_VERSION`). `POST /v1/trials/ensure` returns `TRIAL_POLICY_NOT_ACCEPTED` (400) until Terms, Privacy, and Trial-deletion for that version are accepted. Subject is always the verified token `sub` (or `X-Act-As-Subject` for service/admin). Disabled-trial products (DoerFlow / SyncroBrain) still fail with `PRODUCT_TRIAL_DISABLED` before any acceptance write. Enterprise and private-license skip paths still skip Trial without requiring a new accept.
 
 Product HTTP purge endpoints are **not** implemented in this change; each product must accept the signed body and respond with the ack shape above. Deletion is irreversible and must key off `trialRedemptionId` + billing owner, not a vague creator match.
 

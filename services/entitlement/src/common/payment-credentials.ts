@@ -105,6 +105,11 @@ export interface CreemCredentials {
    * Stored as a string because provider credentials are `Record<string, string>`.
    */
   productIdBySkuJson?: string;
+  /**
+   * Optional Creem product for `*.credits.*` AI point packs when the SKU is not
+   * in `productIdBySkuJson`. Keeps membership SKUs on plan-specific products.
+   */
+  creditPackProductId?: string;
   successUrl?: string;
 }
 
@@ -622,9 +627,23 @@ export function assertCreemCredentials(credentials: GenericCredentials): CreemCr
   if (productIdBySkuJson) {
     parseCreemProductIdBySku(productIdBySkuJson);
   }
+  const creditPackProductId = optional(credentials, "creditPackProductId");
+  if (creditPackProductId && !/^prod_[A-Za-z0-9]+$/.test(creditPackProductId)) {
+    throw new EntitlementException(
+      "VALIDATION_ERROR",
+      "creem creditPackProductId must be the Creem catalog product id (prod_…)",
+    );
+  }
   const successUrl = optional(credentials, "successUrl");
   if (successUrl) assertHttpsUrl(successUrl, "successUrl");
-  return { apiKey, webhookSecret, productId, productIdBySkuJson, successUrl };
+  return {
+    apiKey,
+    webhookSecret,
+    productId,
+    productIdBySkuJson,
+    creditPackProductId,
+    successUrl,
+  };
 }
 
 /** Parse and validate optional Creem SKU → product id map (invoice line clarity). */
@@ -673,6 +692,9 @@ export function resolveCreemProductId(
   if (sku && credentials.productIdBySkuJson) {
     const mapped = parseCreemProductIdBySku(credentials.productIdBySkuJson)[sku];
     if (mapped) return mapped;
+  }
+  if (sku && /\.credits\./i.test(sku) && credentials.creditPackProductId) {
+    return credentials.creditPackProductId;
   }
   return credentials.productId;
 }

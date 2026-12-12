@@ -150,10 +150,11 @@ export const STORAGE_BYTE_LIMITS = {
   },
   vistaremote: {
     recording: {
-      trial: 1 * GIB,
-      pro: 1 * GIB,
-      ultra: 5 * GIB,
-      enterprise: 50 * GIB,
+      // VistaRemote spec/membership-and-ai-points-spec.md §3 (SPEC-MEMB-001)
+      trial: 10 * GIB,
+      pro: 10 * GIB,
+      ultra: 100 * GIB,
+      enterprise: 1024 * GIB,
     },
   },
   blockyedu: {
@@ -166,8 +167,10 @@ export const STORAGE_BYTE_LIMITS = {
   },
   vistacast: {
     recording: {
-      pro: 1 * GIB,
-      ultra: 5 * GIB,
+      // VistaCast spec/membership-and-ai-points-spec.md §3 (SPEC-MEMB-002)
+      trial: 2 * GIB,
+      pro: 2 * GIB,
+      ultra: 10 * GIB,
       enterprise: 50 * GIB,
     },
   },
@@ -184,9 +187,9 @@ export const VISTAREMOTE_SESSION_FEATURE_CODE = "remote.session";
  * `ai.cloud_infer`, `recording.sfu_server`, and `telemetry.enterprise` stay enterprise/manual only.
  */
 export const VISTAREMOTE_PLAN_LIMITS = {
-  trial: { devices: 2, concurrentSessions: 2 },
-  pro: { devices: 2, concurrentSessions: 2 },
-  ultra: { devices: 8, concurrentSessions: 8 },
+  trial: { devices: 5, concurrentSessions: 4 },
+  pro: { devices: 5, concurrentSessions: 4 },
+  ultra: { devices: 25, concurrentSessions: 10 },
   enterprise: { devices: 500, concurrentSessions: 500 },
 } as const;
 
@@ -197,20 +200,20 @@ export const VISTAREMOTE_ENTERPRISE_ONLY_FEATURES = [
 ] as const;
 
 /**
- * VistaCast ToC gauges. No Trial (`trialPolicy: disabled`).
- * Pro / Ultra membership and the shared AI point ladder are sellable.
- * Cloud Bridge, face/staff/fall/smoke, and production CV stay ungranted on ToC.
+ * VistaCast ToC gauges (SPEC-MEMB-002 §3). Trial (7 days) matches Pro limits.
+ * Pro / Ultra / Trial get Cloud Bridge (point-metered via AI Platform).
+ * Face/staff/fall/smoke and production CV stay ungranted on ToC.
  */
 export const VISTACAST_PLAN_LIMITS = {
-  pro: { cameras: 2, sites: 1, previewConcurrent: 1, eventRetentionDays: 7 },
-  ultra: { cameras: 8, sites: 2, previewConcurrent: 2, eventRetentionDays: 30 },
+  trial: { cameras: 4, sites: 1, previewConcurrent: 2, eventRetentionDays: 7 },
+  pro: { cameras: 4, sites: 1, previewConcurrent: 2, eventRetentionDays: 14 },
+  ultra: { cameras: 16, sites: 3, previewConcurrent: 4, eventRetentionDays: 30 },
   enterprise: { cameras: 50, sites: 20, previewConcurrent: 8, eventRetentionDays: 90 },
 } as const;
 
-export const VISTACAST_TOC_BOOL_FEATURES = ["visual.event", "preview.p2p"] as const;
+export const VISTACAST_TOC_BOOL_FEATURES = ["visual.event", "preview.p2p", "cloud.bridge"] as const;
 
 export const VISTACAST_UNGRANTED_FEATURES = [
-  "cloud.bridge",
   "cv.face",
   "cv.staff",
   "cv.fall",
@@ -219,16 +222,21 @@ export const VISTACAST_UNGRANTED_FEATURES = [
 ] as const;
 
 /**
- * SyncroBrain ToC gauges/counters. HA and DoerFlow commerce stay ungranted on ToC.
- * sellable stays false; no Trial plan.
+ * SyncroBrain ToC gauges/counters (SPEC-MEMB-003 §3). Trial (7 days) is a small
+ * Pro: same features, fewer devices. HA and DoerFlow commerce stay ungranted.
+ * AI Copilot goes to every plan; Autopilot (autonomous commands) to Ultra and up.
  */
 export const SYNCROBRAIN_PLAN_LIMITS = {
-  pro: { devices: 5, telemetryPointsDaily: 10_000, telemetryRetentionDays: 7 },
-  ultra: { devices: 20, telemetryPointsDaily: 50_000, telemetryRetentionDays: 30 },
-  enterprise: { devices: 200, telemetryPointsDaily: 500_000, telemetryRetentionDays: 90 },
+  trial: { devices: 5, telemetryPointsDaily: 20_000, telemetryRetentionDays: 7 },
+  pro: { devices: 20, telemetryPointsDaily: 100_000, telemetryRetentionDays: 30 },
+  ultra: { devices: 100, telemetryPointsDaily: 1_000_000, telemetryRetentionDays: 90 },
+  enterprise: { devices: 500, telemetryPointsDaily: 10_000_000, telemetryRetentionDays: 365 },
 } as const;
 
-export const SYNCROBRAIN_TOC_BOOL_FEATURES = ["console", "mqtt"] as const;
+export const SYNCROBRAIN_TOC_BOOL_FEATURES = ["console", "mqtt", "ai.copilot"] as const;
+
+/** Autonomous AI that dispatches device commands: Ultra and Enterprise only. */
+export const SYNCROBRAIN_AUTOPILOT_PLANS = ["ultra", "enterprise"] as const;
 
 export const SYNCROBRAIN_UNGRANTED_FEATURES = ["ha", "doerflow.commerce"] as const;
 
@@ -243,6 +251,51 @@ export const BLOCKYEDU_PLAN_LIMITS = {
   ultra: { students: 20, artifacts: 50, codeDaily: 80, voiceMonthlySeconds: 1800 },
   enterprise: { students: 200, artifacts: 200, codeDaily: 400, voiceMonthlySeconds: 7200 },
 } as const;
+
+function vistacastPlan(code: "trial" | "pro" | "ultra" | "enterprise", name: string, rank: number) {
+  const limits = VISTACAST_PLAN_LIMITS[code];
+  return {
+    code,
+    name,
+    rank,
+    features: [
+      { code: "visual.event" },
+      { code: "preview.p2p" },
+      { code: "cloud.bridge" },
+      { code: "camera.limit", limitValue: limits.cameras },
+      { code: "site.limit", limitValue: limits.sites },
+      { code: "preview.concurrent", limitValue: limits.previewConcurrent },
+      { code: "event.retention.days", limitValue: limits.eventRetentionDays },
+      {
+        code: "recording.storage.bytes",
+        limitValue: STORAGE_BYTE_LIMITS.vistacast.recording[code],
+      },
+    ],
+  };
+}
+
+function syncrobrainPlan(
+  code: "trial" | "pro" | "ultra" | "enterprise",
+  name: string,
+  rank: number,
+) {
+  const limits = SYNCROBRAIN_PLAN_LIMITS[code];
+  const autopilot = (SYNCROBRAIN_AUTOPILOT_PLANS as readonly string[]).includes(code);
+  return {
+    code,
+    name,
+    rank,
+    features: [
+      { code: "console" },
+      { code: "mqtt" },
+      { code: "ai.copilot" },
+      ...(autopilot ? [{ code: "ai.autopilot" }] : []),
+      { code: "device.limit", limitValue: limits.devices },
+      { code: "telemetry.points.daily", limitValue: limits.telemetryPointsDaily },
+      { code: "telemetry.retention.days", limitValue: limits.telemetryRetentionDays },
+    ],
+  };
+}
 
 export const CATALOG: ProductSeed[] = [
   {
@@ -790,7 +843,7 @@ export const CATALOG: ProductSeed[] = [
   {
     code: "vistacast",
     name: "VistaCast",
-    trialPolicy: "disabled",
+    trialPolicy: "standard_7d",
     sellable: true,
     features: [
       { code: "visual.event", name: "Visual event ingest", kind: "bool" },
@@ -829,7 +882,7 @@ export const CATALOG: ProductSeed[] = [
         quotaPeriod: "lifetime",
         meteringMode: "gauge",
       },
-      { code: "cloud.bridge", name: "Cloud Bridge (manual/enterprise)", kind: "bool" },
+      { code: "cloud.bridge", name: "Cloud Bridge (point-metered)", kind: "bool" },
       { code: "cv.face", name: "Face CV (not commercially granted)", kind: "bool" },
       { code: "cv.staff", name: "Staff CV (not commercially granted)", kind: "bool" },
       { code: "cv.fall", name: "Fall CV (not commercially granted)", kind: "bool" },
@@ -841,85 +894,22 @@ export const CATALOG: ProductSeed[] = [
       },
     ],
     plans: [
-      {
-        code: "pro",
-        name: "Pro",
-        rank: 1,
-        features: [
-          { code: "visual.event" },
-          { code: "preview.p2p" },
-          { code: "camera.limit", limitValue: VISTACAST_PLAN_LIMITS.pro.cameras },
-          { code: "site.limit", limitValue: VISTACAST_PLAN_LIMITS.pro.sites },
-          {
-            code: "preview.concurrent",
-            limitValue: VISTACAST_PLAN_LIMITS.pro.previewConcurrent,
-          },
-          {
-            code: "event.retention.days",
-            limitValue: VISTACAST_PLAN_LIMITS.pro.eventRetentionDays,
-          },
-          {
-            code: "recording.storage.bytes",
-            limitValue: STORAGE_BYTE_LIMITS.vistacast.recording.pro,
-          },
-        ],
-      },
-      {
-        code: "ultra",
-        name: "Ultra",
-        rank: 2,
-        features: [
-          { code: "visual.event" },
-          { code: "preview.p2p" },
-          { code: "camera.limit", limitValue: VISTACAST_PLAN_LIMITS.ultra.cameras },
-          { code: "site.limit", limitValue: VISTACAST_PLAN_LIMITS.ultra.sites },
-          {
-            code: "preview.concurrent",
-            limitValue: VISTACAST_PLAN_LIMITS.ultra.previewConcurrent,
-          },
-          {
-            code: "event.retention.days",
-            limitValue: VISTACAST_PLAN_LIMITS.ultra.eventRetentionDays,
-          },
-          {
-            code: "recording.storage.bytes",
-            limitValue: STORAGE_BYTE_LIMITS.vistacast.recording.ultra,
-          },
-        ],
-      },
-      {
-        code: "enterprise",
-        name: "Enterprise",
-        rank: 3,
-        features: [
-          { code: "visual.event" },
-          { code: "preview.p2p" },
-          { code: "camera.limit", limitValue: VISTACAST_PLAN_LIMITS.enterprise.cameras },
-          { code: "site.limit", limitValue: VISTACAST_PLAN_LIMITS.enterprise.sites },
-          {
-            code: "preview.concurrent",
-            limitValue: VISTACAST_PLAN_LIMITS.enterprise.previewConcurrent,
-          },
-          {
-            code: "event.retention.days",
-            limitValue: VISTACAST_PLAN_LIMITS.enterprise.eventRetentionDays,
-          },
-          {
-            code: "recording.storage.bytes",
-            limitValue: STORAGE_BYTE_LIMITS.vistacast.recording.enterprise,
-          },
-        ],
-      },
+      vistacastPlan("trial", "Trial", 1),
+      vistacastPlan("pro", "Pro", 2),
+      vistacastPlan("ultra", "Ultra", 3),
+      vistacastPlan("enterprise", "Enterprise", 4),
     ],
   },
   {
     code: "syncrobrain",
     name: "SyncroBrain",
-    trialPolicy: "disabled",
+    trialPolicy: "standard_7d",
     sellable: true,
     features: [
       { code: "console", name: "Operator console", kind: "bool" },
       { code: "mqtt", name: "MQTT device ingest", kind: "bool" },
+      { code: "ai.copilot", name: "AI Copilot (point-metered)", kind: "bool" },
+      { code: "ai.autopilot", name: "AI Autopilot (point-metered)", kind: "bool" },
       {
         code: "device.limit",
         name: "Device limit",
@@ -947,60 +937,10 @@ export const CATALOG: ProductSeed[] = [
       },
     ],
     plans: [
-      {
-        code: "pro",
-        name: "Pro",
-        rank: 2,
-        features: [
-          { code: "console" },
-          { code: "mqtt" },
-          { code: "device.limit", limitValue: SYNCROBRAIN_PLAN_LIMITS.pro.devices },
-          {
-            code: "telemetry.points.daily",
-            limitValue: SYNCROBRAIN_PLAN_LIMITS.pro.telemetryPointsDaily,
-          },
-          {
-            code: "telemetry.retention.days",
-            limitValue: SYNCROBRAIN_PLAN_LIMITS.pro.telemetryRetentionDays,
-          },
-        ],
-      },
-      {
-        code: "ultra",
-        name: "Ultra",
-        rank: 3,
-        features: [
-          { code: "console" },
-          { code: "mqtt" },
-          { code: "device.limit", limitValue: SYNCROBRAIN_PLAN_LIMITS.ultra.devices },
-          {
-            code: "telemetry.points.daily",
-            limitValue: SYNCROBRAIN_PLAN_LIMITS.ultra.telemetryPointsDaily,
-          },
-          {
-            code: "telemetry.retention.days",
-            limitValue: SYNCROBRAIN_PLAN_LIMITS.ultra.telemetryRetentionDays,
-          },
-        ],
-      },
-      {
-        code: "enterprise",
-        name: "Enterprise",
-        rank: 4,
-        features: [
-          { code: "console" },
-          { code: "mqtt" },
-          { code: "device.limit", limitValue: SYNCROBRAIN_PLAN_LIMITS.enterprise.devices },
-          {
-            code: "telemetry.points.daily",
-            limitValue: SYNCROBRAIN_PLAN_LIMITS.enterprise.telemetryPointsDaily,
-          },
-          {
-            code: "telemetry.retention.days",
-            limitValue: SYNCROBRAIN_PLAN_LIMITS.enterprise.telemetryRetentionDays,
-          },
-        ],
-      },
+      syncrobrainPlan("trial", "Trial", 1),
+      syncrobrainPlan("pro", "Pro", 2),
+      syncrobrainPlan("ultra", "Ultra", 3),
+      syncrobrainPlan("enterprise", "Enterprise", 4),
     ],
   },
 ];
@@ -1027,21 +967,29 @@ export type OfferingSeed = {
 };
 
 /**
- * Shared AI point ladder (BlockyEdu spec §2.1 / D12).
- * CNY and USD use different point counts, so each pack is its own SKU
- * (offerings are unique on revisionId + sku, not sku + currency).
- * `resourceRef` is the product point count. Fulfillment grants
- * `credits × 1_000_000` micro unless AI_CREDIT_GRANT_BY_SKU_JSON overrides the SKU.
- * Face value stays 1 point = ¥0.01 / the USD ladder below. Products do not invent a second price.
+ * Shared AI point ladder (BlockyEdu spec §2.1).
+ * Exactly **6 SKUs per currency** so the membership top-up grid is a clean 2×3
+ * (desktop) / 3×2 (phone) — no orphan cells.
+ * Drop ultra-cheap toe-dip ($4.99 / ¥10): entry starts at $10 / ¥50 so ARPU
+ * anchors higher while still leaving a low-friction first buy.
+ * Larger rungs embed the bonus in `credits` (pts / $ rises with pack size).
+ * `resourceRef` = product points; fulfillment grants credits × 1_000_000 micro.
  */
 export const AI_CREDIT_PACK_LADDER = [
-  { suffix: "1000", currency: "CNY", market: "CN", amountMinor: 1000, credits: 1000 },
-  { suffix: "3100", currency: "CNY", market: "CN", amountMinor: 3000, credits: 3100 },
+  // CNY — ¥50 / ¥100 / ¥200 / ¥300 / ¥500 / ¥1000
+  { suffix: "5200", currency: "CNY", market: "CN", amountMinor: 5000, credits: 5200 },
   { suffix: "10800", currency: "CNY", market: "CN", amountMinor: 10000, credits: 10800 },
+  { suffix: "22000", currency: "CNY", market: "CN", amountMinor: 20000, credits: 22000 },
   { suffix: "33000", currency: "CNY", market: "CN", amountMinor: 30000, credits: 33000 },
-  { suffix: "3000", currency: "USD", market: "GLOBAL", amountMinor: 499, credits: 3000 },
-  { suffix: "10000", currency: "USD", market: "GLOBAL", amountMinor: 1499, credits: 10000 },
-  { suffix: "30000", currency: "USD", market: "GLOBAL", amountMinor: 3999, credits: 30000 },
+  { suffix: "60000", currency: "CNY", market: "CN", amountMinor: 50000, credits: 60000 },
+  { suffix: "125000", currency: "CNY", market: "CN", amountMinor: 100000, credits: 125000 },
+  // USD — $10 / $30 / $50 / $100 / $200 / $500
+  { suffix: "6500", currency: "USD", market: "GLOBAL", amountMinor: 1000, credits: 6500 },
+  { suffix: "21000", currency: "USD", market: "GLOBAL", amountMinor: 3000, credits: 21000 },
+  { suffix: "37500", currency: "USD", market: "GLOBAL", amountMinor: 5000, credits: 37500 },
+  { suffix: "85000", currency: "USD", market: "GLOBAL", amountMinor: 10000, credits: 85000 },
+  { suffix: "180000", currency: "USD", market: "GLOBAL", amountMinor: 20000, credits: 180000 },
+  { suffix: "500000", currency: "USD", market: "GLOBAL", amountMinor: 50000, credits: 500000 },
 ] as const;
 
 export type AiCreditPackSeed = {
@@ -1126,10 +1074,40 @@ export const PRODUCT_OFFERING_PRICES: Record<string, OfferingPriceTable> = {
       ultra: { month: 2499, year: 19900 },
     },
   },
-  vistaremote: CONSERVATIVE_OFFERING_PRICES,
+  vistaremote: {
+    /** VistaRemote spec/membership-and-ai-points-spec.md §4 (SPEC-MEMB-001) */
+    CNY: {
+      pro: { month: 12900, year: 129000 },
+      ultra: { month: 25900, year: 259000 },
+    },
+    USD: {
+      pro: { month: 1299, year: 12900 },
+      ultra: { month: 3499, year: 34900 },
+    },
+  },
   doerflow: CONSERVATIVE_OFFERING_PRICES,
-  vistacast: CONSERVATIVE_OFFERING_PRICES,
-  syncrobrain: CONSERVATIVE_OFFERING_PRICES,
+  vistacast: {
+    /** VistaCast spec/membership-and-ai-points-spec.md §4 (SPEC-MEMB-002) */
+    CNY: {
+      pro: { month: 10900, year: 109000 },
+      ultra: { month: 44900, year: 449000 },
+    },
+    USD: {
+      pro: { month: 1499, year: 14900 },
+      ultra: { month: 5999, year: 59900 },
+    },
+  },
+  syncrobrain: {
+    /** SyncroBrain spec/membership-and-ai-points-spec.md §4 (SPEC-MEMB-003) */
+    CNY: {
+      pro: { month: 22900, year: 229000 },
+      ultra: { month: 109900, year: 1099000 },
+    },
+    USD: {
+      pro: { month: 2999, year: 29900 },
+      ultra: { month: 14900, year: 149000 },
+    },
+  },
 };
 
 export function offeringPricesForProduct(productCode: string): OfferingPriceTable {

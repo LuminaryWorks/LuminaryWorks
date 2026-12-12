@@ -10,6 +10,7 @@ import { WebhookEventEntity } from "../../database/entities/webhook-event.entity
 import { AuditModule } from "../audit/audit.module";
 import { CatalogModule } from "../catalog/catalog.module";
 import { paymentsModuleImports } from "../payments/payments.module";
+import { AiCreditPeriodicService } from "./ai-credit-periodic.service";
 import { OrdersController } from "./orders.controller";
 import { OrdersService } from "./orders.service";
 
@@ -33,7 +34,7 @@ import { OrdersService } from "./orders.service";
     ]),
   ],
   controllers: [OrdersController],
-  providers: [OrdersService],
+  providers: [OrdersService, AiCreditPeriodicService],
   exports: [OrdersService],
 })
 export class OrdersModule {}

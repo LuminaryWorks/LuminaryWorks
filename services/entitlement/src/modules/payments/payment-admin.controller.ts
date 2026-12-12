@@ -172,6 +172,7 @@ export class PaymentMethodsController {
   methods(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Query("currency") currency: string | undefined,
+    @Query("productCode") productCode: string | undefined,
     @Req()
     req: {
       headers: Record<string, string | string[] | undefined>;
@@ -183,6 +184,7 @@ export class PaymentMethodsController {
       subjectKind: "USER",
       subjectId: principal.actAsSubjectId ?? principal.subjectId,
       currency,
+      productCode: productCode?.trim() || undefined,
       geo: this.geo.resolveFromRequest(req),
     });
   }

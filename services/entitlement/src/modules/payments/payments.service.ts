@@ -17,6 +17,7 @@ import {
 import {
   hintForbiddenInDecision,
   pickProvider,
+  readConfigProductCodes,
   selectAvailableProviders,
   type RoutableProviderConfig,
 } from "../../common/payment-routing";
@@ -58,12 +59,14 @@ export class PaymentsService {
     subjectKind: "USER" | "ORGANIZATION" | "DEPLOYMENT";
     subjectId: string;
     currency?: string;
+    productCode?: string;
     geo: GeoContext;
   }) {
     const profile = await this.billing.get(input.subjectKind, input.subjectId);
     const market = this.geo.marketFor(input.geo.country);
     const decision = await this.route({
       market,
+      productCode: input.productCode,
       currency: input.currency?.trim() || undefined,
       ipCountry: input.geo.country,
       billingCountry: profile?.country ?? null,
@@ -73,7 +76,12 @@ export class PaymentsService {
       ipCountry: input.geo.country,
       billingCountry: profile?.country ?? null,
       geoSource: input.geo.source,
-      items: decision.allowed.map((item) => ({
+      items: decision.allowed
+        .filter(
+          (item, index, all) =>
+            all.findIndex((other) => other.providerId === item.providerId) === index,
+        )
+        .map((item) => ({
         configId: item.id,
         providerId: item.providerId,
         priority: item.priority,
@@ -122,6 +130,7 @@ export class PaymentsService {
     const hint = input.providerHint ?? order.paymentProvider;
     const decision = await this.route({
       market: offeringMarket,
+      productCode: order.productCode,
       currency: order.currency,
       ipCountry: input.geo.country,
       billingCountry: profile?.country ?? null,
@@ -884,6 +893,7 @@ export class PaymentsService {
 
   private async route(input: {
     market: BillingMarket;
+    productCode?: string | null;
     currency?: string;
     ipCountry: string | null;
     billingCountry: string | null;
@@ -891,6 +901,7 @@ export class PaymentsService {
     const rows = await this.operationalConfigs();
     return selectAvailableProviders({
       configs: rows,
+      productCode: input.productCode,
       market: input.market,
       currency: input.currency,
       ipCountry: input.ipCountry,
@@ -923,6 +934,7 @@ export class PaymentsService {
         currencies: row.currencies,
         priority: row.priority,
         healthy,
+        productCodes: readConfigProductCodes(row.metadata),
       });
     }
     return out;

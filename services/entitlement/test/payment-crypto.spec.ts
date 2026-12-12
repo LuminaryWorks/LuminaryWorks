@@ -280,4 +280,25 @@ describe("creem productIdBySkuJson", () => {
       }),
     ).toThrow(EntitlementException);
   });
+
+  it("routes AI credit pack SKUs to creditPackProductId when unmapped", () => {
+    const creds = assertCreemCredentials({
+      apiKey: "creem_test_fixtureapikeyvalue",
+      webhookSecret: "creem_whsec_fixture_secret",
+      productId: "prod_fixtureProduct01",
+      creditPackProductId: "prod_fixtureCredits01",
+      productIdBySkuJson: JSON.stringify({
+        "dataluminary.pro.month.USD": "prod_fixtureProductDl",
+      }),
+    });
+    expect(resolveCreemProductId(creds, "dataluminary.credits.500000")).toBe(
+      "prod_fixtureCredits01",
+    );
+    expect(resolveCreemProductId(creds, "blockyedu.credits.180000")).toBe(
+      "prod_fixtureCredits01",
+    );
+    expect(resolveCreemProductId(creds, "dataluminary.pro.month.USD")).toBe(
+      "prod_fixtureProductDl",
+    );
+  });
 });

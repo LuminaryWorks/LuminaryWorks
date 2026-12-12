@@ -16,6 +16,11 @@ export interface RoutableProviderConfig {
   currencies: string[];
   priority: number;
   healthy: boolean;
+  /**
+   * Product codes (`metadata.productCodes`) this config may collect for.
+   * Empty / omitted = shared default for every product.
+   */
+  productCodes?: string[];
 }
 
 export type ProviderRouteRejectCode =
@@ -49,8 +54,49 @@ export function cryptoCheckoutAllowed(input: {
   return input.billingCountry !== "CN";
 }
 
+/** Read `metadata.productCodes` from a provider config row. Lenient: bad values are ignored. */
+export function readConfigProductCodes(metadata: unknown): string[] {
+  if (!metadata || typeof metadata !== "object") return [];
+  const raw = (metadata as Record<string, unknown>).productCodes;
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const code = item.trim().toLowerCase();
+    if (code && !out.includes(code)) out.push(code);
+  }
+  return out;
+}
+
+/**
+ * Per-product merchant stores: a config scoped to `productCodes` wins over the
+ * shared (unscoped) config of the same provider for that product, and is never
+ * used for other products.
+ */
+export function scopeConfigsToProduct(
+  configs: RoutableProviderConfig[],
+  productCode: string | null | undefined,
+): RoutableProviderConfig[] {
+  const code = productCode?.trim().toLowerCase();
+  if (!code) return configs;
+  const eligible = configs.filter((config) => {
+    const scoped = config.productCodes ?? [];
+    return scoped.length === 0 || scoped.includes(code);
+  });
+  const scopedProviders = new Set(
+    eligible
+      .filter((config) => (config.productCodes ?? []).length > 0)
+      .map((config) => config.providerId),
+  );
+  return eligible.filter(
+    (config) => (config.productCodes ?? []).length > 0 || !scopedProviders.has(config.providerId),
+  );
+}
+
 export function selectAvailableProviders(input: {
   configs: RoutableProviderConfig[];
+  /** Order / catalog product. Omit to list every config (methods preview). */
+  productCode?: string | null;
   market: BillingMarket;
   /** Omit or blank to list every currency the provider config supports. Checkout still uses the order currency. */
   currency?: string | null;
@@ -60,7 +106,7 @@ export function selectAvailableProviders(input: {
 }): ProviderRouteDecision {
   const allowed: RoutableProviderConfig[] = [];
   const rejected: ProviderRouteDecision["rejected"] = [];
-  const sorted = [...input.configs].sort(
+  const sorted = [...scopeConfigsToProduct(input.configs, input.productCode)].sort(
     (a, b) => a.priority - b.priority || a.providerId.localeCompare(b.providerId),
   );
 

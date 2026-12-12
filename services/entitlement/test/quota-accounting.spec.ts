@@ -284,8 +284,8 @@ describe("planned gauge catalog", () => {
     expect(doerflow.get("agent.limit")).toMatchObject({ meteringMode: "gauge" });
   });
 
-  it("does not invent Trial for the disabled SyncroBrain placeholder", () => {
-    for (const code of ["syncrobrain"] as const) {
+  it("does not invent Trial for the disabled DoerFlow product", () => {
+    for (const code of ["doerflow"] as const) {
       const { product, features } = byCode(code);
       expect(product.trialPolicy).toBe("disabled");
       expect(product.sellable).toBe(true);
@@ -308,9 +308,20 @@ describe("planned gauge catalog", () => {
       meteringMode: "gauge",
       quotaPeriod: "lifetime",
     });
+    const trial = product.plans.find((plan) => plan.code === "trial");
     const pro = product.plans.find((plan) => plan.code === "pro");
     const ultra = product.plans.find((plan) => plan.code === "ultra");
     const enterprise = product.plans.find((plan) => plan.code === "enterprise");
+    expect(product.trialPolicy).toBe("standard_7d");
+    // SPEC-MEMB-002: Trial matches Pro on cameras / sites / concurrent previews / storage.
+    for (const code of ["camera.limit", "site.limit", "preview.concurrent"]) {
+      expect(trial?.features.find((row) => row.code === code)?.limitValue).toBe(
+        pro?.features.find((row) => row.code === code)?.limitValue,
+      );
+    }
+    expect(trial?.features.find((row) => row.code === "recording.storage.bytes")?.limitValue).toBe(
+      STORAGE_BYTE_LIMITS.vistacast.recording.trial,
+    );
     expect(pro?.features.find((row) => row.code === "camera.limit")?.limitValue).toBe(
       VISTACAST_PLAN_LIMITS.pro.cameras,
     );
@@ -320,11 +331,13 @@ describe("planned gauge catalog", () => {
     expect(enterprise?.features.find((row) => row.code === "camera.limit")?.limitValue).toBe(
       VISTACAST_PLAN_LIMITS.enterprise.cameras,
     );
+    expect(pro?.features.find((row) => row.code === "camera.limit")?.limitValue).toBe(4);
+    expect(ultra?.features.find((row) => row.code === "camera.limit")?.limitValue).toBe(16);
     expect(pro?.features.find((row) => row.code === "site.limit")?.limitValue).toBe(1);
-    expect(ultra?.features.find((row) => row.code === "site.limit")?.limitValue).toBe(2);
-    expect(pro?.features.find((row) => row.code === "preview.concurrent")?.limitValue).toBe(1);
-    expect(ultra?.features.find((row) => row.code === "preview.concurrent")?.limitValue).toBe(2);
-    expect(pro?.features.find((row) => row.code === "event.retention.days")?.limitValue).toBe(7);
+    expect(ultra?.features.find((row) => row.code === "site.limit")?.limitValue).toBe(3);
+    expect(pro?.features.find((row) => row.code === "preview.concurrent")?.limitValue).toBe(2);
+    expect(ultra?.features.find((row) => row.code === "preview.concurrent")?.limitValue).toBe(4);
+    expect(pro?.features.find((row) => row.code === "event.retention.days")?.limitValue).toBe(14);
     expect(ultra?.features.find((row) => row.code === "event.retention.days")?.limitValue).toBe(30);
     expect(pro?.features.find((row) => row.code === "recording.storage.bytes")?.limitValue).toBe(
       STORAGE_BYTE_LIMITS.vistacast.recording.pro,
@@ -332,7 +345,7 @@ describe("planned gauge catalog", () => {
     expect(ultra?.features.find((row) => row.code === "recording.storage.bytes")?.limitValue).toBe(
       STORAGE_BYTE_LIMITS.vistacast.recording.ultra,
     );
-    for (const plan of [pro, ultra, enterprise]) {
+    for (const plan of [trial, pro, ultra, enterprise]) {
       for (const code of VISTACAST_TOC_BOOL_FEATURES) {
         expect(plan?.features.some((row) => row.code === code)).toBe(true);
       }
@@ -342,41 +355,47 @@ describe("planned gauge catalog", () => {
     }
   });
 
-  it("seeds SyncroBrain device gauge and daily telemetry counter without ToC HA/DoerFlow", () => {
+  it("seeds SyncroBrain device gauge, telemetry counters and AI gates without ToC HA/DoerFlow", () => {
     const { product, features } = byCode("syncrobrain");
+    expect(product.trialPolicy).toBe("standard_7d");
     expect(features.get("device.limit")).toMatchObject({ meteringMode: "gauge" });
     expect(features.get("telemetry.points.daily")).toMatchObject({
       kind: "quota",
       quotaPeriod: "calendar_day",
     });
     expect(features.get("telemetry.retention.days")).toMatchObject({ kind: "quota" });
-    const pro = product.plans.find((plan) => plan.code === "pro");
-    const ultra = product.plans.find((plan) => plan.code === "ultra");
-    expect(pro?.features.find((row) => row.code === "device.limit")?.limitValue).toBe(
-      SYNCROBRAIN_PLAN_LIMITS.pro.devices,
-    );
-    expect(ultra?.features.find((row) => row.code === "device.limit")?.limitValue).toBe(
-      SYNCROBRAIN_PLAN_LIMITS.ultra.devices,
-    );
-    expect(pro?.features.find((row) => row.code === "telemetry.points.daily")?.limitValue).toBe(
-      10_000,
-    );
-    expect(ultra?.features.find((row) => row.code === "telemetry.points.daily")?.limitValue).toBe(
-      50_000,
-    );
-    expect(pro?.features.find((row) => row.code === "telemetry.retention.days")?.limitValue).toBe(
-      7,
-    );
-    expect(ultra?.features.find((row) => row.code === "telemetry.retention.days")?.limitValue).toBe(
-      30,
-    );
-    for (const plan of product.plans) {
+    const plan = (code: string) => product.plans.find((row) => row.code === code);
+    const limit = (code: string, feature: string) =>
+      plan(code)?.features.find((row) => row.code === feature)?.limitValue;
+    for (const code of ["trial", "pro", "ultra", "enterprise"] as const) {
+      expect(limit(code, "device.limit")).toBe(SYNCROBRAIN_PLAN_LIMITS[code].devices);
+      expect(limit(code, "telemetry.points.daily")).toBe(
+        SYNCROBRAIN_PLAN_LIMITS[code].telemetryPointsDaily,
+      );
+      expect(limit(code, "telemetry.retention.days")).toBe(
+        SYNCROBRAIN_PLAN_LIMITS[code].telemetryRetentionDays,
+      );
+    }
+    // Ladder must be monotonic so an upgrade never lowers a limit.
+    const ladder = ["trial", "pro", "ultra", "enterprise"] as const;
+    for (let i = 1; i < ladder.length; i += 1) {
+      const lo = SYNCROBRAIN_PLAN_LIMITS[ladder[i - 1]];
+      const hi = SYNCROBRAIN_PLAN_LIMITS[ladder[i]];
+      expect(hi.devices).toBeGreaterThanOrEqual(lo.devices);
+      expect(hi.telemetryPointsDaily).toBeGreaterThanOrEqual(lo.telemetryPointsDaily);
+      expect(hi.telemetryRetentionDays).toBeGreaterThanOrEqual(lo.telemetryRetentionDays);
+    }
+    expect(limit("pro", "device.limit")).toBe(20);
+    expect(limit("ultra", "device.limit")).toBe(100);
+    for (const row of product.plans) {
       for (const code of SYNCROBRAIN_TOC_BOOL_FEATURES) {
-        expect(plan.features.some((row) => row.code === code)).toBe(true);
+        expect(row.features.some((f) => f.code === code)).toBe(true);
       }
       for (const code of SYNCROBRAIN_UNGRANTED_FEATURES) {
-        expect(plan.features.some((row) => row.code === code)).toBe(false);
+        expect(row.features.some((f) => f.code === code)).toBe(false);
       }
+      const autopilot = row.features.some((f) => f.code === "ai.autopilot");
+      expect(autopilot).toBe(row.code === "ultra" || row.code === "enterprise");
     }
   });
 });

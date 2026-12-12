@@ -102,7 +102,7 @@ export class CreemPaymentAdapter implements PaymentAdapter {
       );
     }
     const productId = resolveCreemProductId(creds, input.offeringSku);
-    const created = await this.api(input.config, creds, "POST", "/checkouts", {
+    const body = {
       product_id: productId,
       request_id: input.orderId,
       units: 1,
@@ -113,7 +113,30 @@ export class CreemPaymentAdapter implements PaymentAdapter {
         attemptId: input.attemptId,
         offeringSku: input.offeringSku ?? null,
       },
-    });
+    };
+    // Creem sandbox occasionally flakes (timeout / 5xx). One retry keeps large
+    // custom_price packs ($200 / $500) from failing while smaller packs succeed.
+    let created: Record<string, unknown> | null = null;
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        created = await this.api(input.config, creds, "POST", "/checkouts", body);
+        break;
+      } catch (err) {
+        lastError = err;
+        const retryable =
+          err instanceof EntitlementException && err.code === "PAYMENT_PROVIDER_UNAVAILABLE";
+        if (!retryable || attempt === 1) throw err;
+      }
+    }
+    if (!created) {
+      throw lastError instanceof Error
+        ? lastError
+        : new EntitlementException(
+            "PAYMENT_PROVIDER_UNAVAILABLE",
+            "Creem checkout did not return a hosted session URL",
+          );
+    }
     const id = stringField(created, "id");
     const url = stringField(created, "checkout_url");
     if (!id || !url) {
@@ -432,10 +455,11 @@ export class CreemPaymentAdapter implements PaymentAdapter {
         { allowedHosts: creemAllowedHosts() },
       );
       if (status >= 400) {
+        const snippet = text.replace(/\s+/g, " ").trim().slice(0, 240);
         throw new EntitlementException(
           "PAYMENT_PROVIDER_UNAVAILABLE",
-          `Creem API ${method} failed`,
-          { details: { status, bodyLength: text.length } },
+          `Creem API ${method} failed (${status}${snippet ? `: ${snippet}` : ""})`,
+          { details: { status, bodyLength: text.length, bodySnippet: snippet || undefined } },
         );
       }
       if (Array.isArray(json)) return { items: json };

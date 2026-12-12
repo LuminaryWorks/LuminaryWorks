@@ -253,3 +253,57 @@ describe("hosted provider routing", () => {
     expect(hintForbiddenInDecision(decision, "paypal")).toBe(true);
   });
 });
+
+describe("per-product merchant store routing", () => {
+  const shared = {
+    id: "cfg-creem-shared",
+    providerId: "creem",
+    enabled: true,
+    status: "active",
+    marketScopes: ["GLOBAL"],
+    currencies: ["USD"],
+    priority: 20,
+    healthy: true,
+  };
+  const dataluminary = {
+    ...shared,
+    id: "cfg-creem-dataluminary",
+    priority: 21,
+    productCodes: ["dataluminary"],
+  };
+
+  it("prefers a product-scoped config over the shared one for that product", () => {
+    const decision = selectAvailableProviders({
+      configs: [shared, dataluminary],
+      productCode: "dataluminary",
+      market: "GLOBAL",
+      ipCountry: null,
+      billingCountry: null,
+      marketPolicy: "scopes_only",
+    });
+    expect(decision.allowed.map((item) => item.id)).toEqual(["cfg-creem-dataluminary"]);
+  });
+
+  it("keeps scoped configs away from other products", () => {
+    const decision = selectAvailableProviders({
+      configs: [shared, dataluminary],
+      productCode: "blockyedu",
+      market: "GLOBAL",
+      ipCountry: null,
+      billingCountry: null,
+      marketPolicy: "scopes_only",
+    });
+    expect(decision.allowed.map((item) => item.id)).toEqual(["cfg-creem-shared"]);
+  });
+
+  it("lists every config when no product is given", () => {
+    const decision = selectAvailableProviders({
+      configs: [shared, dataluminary],
+      market: "GLOBAL",
+      ipCountry: null,
+      billingCountry: null,
+      marketPolicy: "scopes_only",
+    });
+    expect(decision.allowed).toHaveLength(2);
+  });
+});
