@@ -227,7 +227,8 @@
       "privateKey": "서명 키 (선택, 환불용)",
       "polarProductId": "상품 UUID",
       "priceId": "가격 id (pri_…)",
-      "productIdBySkuJson": "SKU → Creem 상품 맵(JSON)"
+      "productIdBySkuJson": "SKU → Creem 상품 맵(JSON)",
+      "creditPackProductId": "AI 크레딧 팩 Creem 상품(prod_…)"
     },
     "capabilities": {
       "checkout": "점검",

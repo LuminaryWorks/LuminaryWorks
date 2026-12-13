@@ -484,9 +484,18 @@ createCheckout 返回 `action.type=x402`（`hostedUrl=false`），不是托管�
 | `webhookSecret` | Webhook 验签密钥（`creem-signature` / Standard Webhooks） |
 | `productId` | 默认 Creem 目录产品 id（`prod_…`）；无 SKU 映射命中时作为 `product_id` |
 | `productIdBySkuJson` | 可选。JSON 对象：Entitlement `offering.sku` → Creem `prod_…`（发票商品名按产品区分；金额仍以订单 `custom_price` 为准） |
+| `creditPackProductId` | 可选。`*.credits.*` AI 积分包未命中 SKU 映射时使用的 Creem `prod_…`（与会员 SKU 的默认 `productId` 分离） |
 | `successUrl` | 可选 HTTPS 成功回跳；也可用订单 `returnUrl` |
 
 `merchantId` 列（配置行字段，非加密凭证）建议填 Creem store / seller 标识以便对账。
+
+### 按产品独立商店（可选）
+
+收银台上的「by …」是 **Creem 商店名**，由 API Key 所属商店决定。需要 DataLuminary 单独商店时：
+
+1. 在 Creem 控制台新建商店（如 DataLuminary），拿到该店的 `creem_test_…` / `creem_…` API Key、Webhook Secret，并在该店建一个默认商品（`productId`，可再建 AI Points 作为 `creditPackProductId`）。
+2. 新增一条 `creem` 配置（`POST /v1/admin/payments/providers`），`metadata.productCodes` 填 `["dataluminary"]`，`merchantId` 填新店 `sto_…`。Webhook URL 用该配置自己的 `configId`：`/v1/payments/webhooks/creem/:configId`。
+3. 路由规则：带 `productCodes` 的配置只收这些产品，且在这些产品下优先于未限定的共享配置；其它产品（如 BlockyEdu）仍走共享配置。`GET /v1/payments/methods?productCode=…` 与下单 `pay` 均按订单 `productCode` 选店。
 
 ### 行为
 

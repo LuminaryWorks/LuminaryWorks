@@ -53,6 +53,7 @@ export function nextCheckoutAction(payResult: CommerceJson, orderId: string): Ch
     (typeof payResult.qrPayload === "string" && payResult.qrPayload) ||
     (typeof payResult.qrCode === "string" && payResult.qrCode) ||
     (typeof attempt?.qrPayload === "string" && attempt.qrPayload) ||
+    (typeof payment?.qrPayload === "string" && payment.qrPayload) ||
     "";
   if (qr) return { kind: "qr", qrPayload: qr };
   const url =
@@ -61,10 +62,12 @@ export function nextCheckoutAction(payResult: CommerceJson, orderId: string): Ch
     (typeof attempt?.checkoutUrl === "string" && attempt.checkoutUrl) ||
     (typeof attempt?.redirectUrl === "string" && attempt.redirectUrl) ||
     (typeof payment?.checkoutUrl === "string" && payment.checkoutUrl) ||
+    (typeof payment?.redirectUrl === "string" && payment.redirectUrl) ||
     "";
   if (url) return { kind: "redirect", url };
-  const action = payResult.action;
-  if (action && typeof action === "object") {
+  const actionCandidates = [payResult.action, attempt?.action, payment?.action];
+  for (const action of actionCandidates) {
+    if (!action || typeof action !== "object") continue;
     const type = String((action as CommerceJson).type ?? "");
     if (type.includes("manual")) {
       return {

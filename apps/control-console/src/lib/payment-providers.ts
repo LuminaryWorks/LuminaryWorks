@@ -227,6 +227,11 @@ export const STRUCTURED_CREDENTIAL_FIELDS: Partial<
       optional: true,
     },
     {
+      key: "creditPackProductId",
+      labelKey: "providers.fields.creditPackProductId",
+      optional: true,
+    },
+    {
       key: "successUrl",
       labelKey: "providers.fields.successUrl",
       optional: true,

@@ -131,6 +131,7 @@ AI Platform: 验签 → 以 source=(order, orderId) 幂等创建 grant → 回�
 - 回执失败时 Entitlement outbox 重试；AI Platform 重复接收返回已存在。
 - **订单已支付但 grant 未创建**必须出现在对账报表里，超过 N 分钟告警。
 - 实现：履约事务另写 outbox `ai.credit.grant`（全额退款 `ai.credit.revoke`）；额度只来自 `AI_CREDIT_GRANT_BY_SKU_JSON` 或 `AI_CREDIT_MICRO_PER_VOICE_SECOND` × 口语包秒数，未配置则跳过且不阻断支付履约。
+- **C6 周期发点（已实现）**：Entitlement 定时（`ENTITLEMENT_AI_CREDIT_PERIODIC_MS`，默认 1 小时）扫描有效订阅（含年付），每个订阅月写一条 outbox `ai.credit.grant`，`orderId`/dedupeKey 为 `sub:{subscriptionId}:{YYYY-MM}`（幂等，可重跑），`kind=subscription`（试用为 `trial`），`restrictTo` 绑定产品，到期为本月期末，不累积。额度表 `AI_CREDIT_MONTHLY_POINTS_JSON`（内置 vistaremote：trial 500 / pro 2000 / ultra 10000）。周期按**订阅起始日的周年月**计算（非自然月），首月在订阅生效后下一次扫描即发。同一主体同产品多个有效订阅时只发最高档；升级当月只补差额（扣掉低档本期已发）。钱包币种取付款订单币种。不补发错过的月份。
 
 ### 8.2 退款
 
@@ -205,5 +206,7 @@ AI Platform 下列接口只接受内部服务凭证（`assertInternalService`）
 | GET | `/v1/internal/admin/connections` | `ownerKind=deployment` 的连接，不含 ciphertext |
 | GET | `/v1/internal/admin/settings` | `PUBLIC_API_ENABLED` 生效值、钱包强制开关、hardening gate 的运行时观察 |
 | PUT | `/v1/internal/admin/settings/public-api` | `{ enabled: boolean, reason?: string }` 写入 `platform_settings` 并记审计。无记录时仍读环境变量 |
+
+**非模型用量记账（`POST /v1/internal/usage/charge`）**：产品服务端为不经过模型调用的计量单位扣点，目前用于 VistaCast 云端复核。仅内部服务凭据可调；body 必填 `idempotencyKey`、`productCode`、`subjectId`、`organizationId`（可为 `null`）、`capability`、`providerType`、`model`、`usage.images`。内部走与托管推理相同的 quote → reserve → settle，因此账本、到期顺序、`restrictTo` 与幂等语义一致；同一 `idempotencyKey` 重放返回 `idempotent: true`，不重复扣。Rate Card 必须已有对应行（VistaCast：`vision.verify / vistacast / cloud-bridge / image`，用 `fixedFeeMicro` 表示每次点数，5 点 = `5000000`），缺行返回 400，余额不足返回 402 `INSUFFICIENT_CREDITS`。Rate Card 每次发布都是完整新版本（含所有现有行），不可只发新增行。
 
 手工发放不改现有入账契约：控制台生成 `orderId=admin:<uuid>`，`kind=promo` 且带 `expiresAt`，调用 `POST /v1/internal/credits/grant`（`sourceType` 仍为 `order`）。回收调用 `POST /v1/internal/credits/revoke`。原因在 BFF 必填；该契约本身不落 reason。部署连接的启用、停用、轮换走既有 `POST/PATCH /v1/providers`。

@@ -2,7 +2,7 @@ import { Body, Controller, HttpCode, Post, Req, UnauthorizedException } from "@n
 import { AI_PRINCIPAL, type AiPrincipal, type AuthedRequest } from "../auth/auth.types";
 import { assertInternalService } from "../authz";
 import { AiPlatformException } from "../common/errors";
-import { isRateUnit, type RateLine } from "./rate-card";
+import { isRateUnit, type RateLine, type UsageQuantities } from "./rate-card";
 import {
   amountsToJson,
   WalletService,
@@ -47,6 +47,51 @@ export class CreditsController {
       { seal: input.seal },
     );
     return amountsToJson({ orderId: input.orderId, ...result });
+  }
+
+  /**
+   * Charge a metered unit that is not a model call (for example one cloud vision
+   * verification). Same reserve then settle path as hosted inference, so the
+   * ledger, expiry order, restrictions, and idempotency are identical.
+   * The Rate Card must already carry a line for capability/providerType/model.
+   */
+  @Post("v1/internal/usage/charge")
+  @HttpCode(200)
+  async charge(@Body() body: unknown, @Req() req: AuthedRequest) {
+    assertInternalService(principalOf(req));
+    const input = parseCharge(body);
+    const quote = await this.wallet.quote({
+      capability: input.capability,
+      providerType: input.providerType,
+      model: input.model,
+      usage: input.usage,
+    });
+    if (quote.chargedMicro <= 0n) {
+      throw new AiPlatformException("VALIDATION_ERROR", 400, "rate card priced the request at zero");
+    }
+    const owner = input.organizationId
+      ? { kind: "organization" as const, id: input.organizationId }
+      : { kind: "user" as const, id: input.subjectId };
+    const ensured = await this.wallet.ensureWallet(owner.kind, owner.id);
+    await this.wallet.reserve({
+      requestId: input.idempotencyKey,
+      walletId: ensured.walletId,
+      estimateMicro: quote.chargedMicro,
+      productCode: input.productCode,
+      capability: input.capability,
+    });
+    const settlement = await this.wallet.settle({
+      requestId: input.idempotencyKey,
+      capability: input.capability,
+      providerType: input.providerType,
+      model: input.model,
+      usage: input.usage,
+    });
+    return amountsToJson({
+      requestId: settlement.requestId,
+      chargedMicro: settlement.chargedMicro,
+      idempotent: settlement.idempotent,
+    });
   }
 
   @Post("v1/internal/rate-cards")
@@ -129,6 +174,38 @@ function parseRateCard(body: unknown): {
     };
   });
   return { id, version, effectiveFrom, lines };
+}
+
+function parseCharge(body: unknown): {
+  idempotencyKey: string;
+  productCode: string;
+  subjectId: string;
+  organizationId: string | null;
+  capability: string;
+  providerType: string;
+  model: string;
+  usage: UsageQuantities;
+} {
+  const row = record(body);
+  const usageRow = record(row.usage);
+  const images = usageRow.images === undefined ? undefined : positiveInt(usageRow.images, "usage.images");
+  if (images === undefined) {
+    throw new AiPlatformException("VALIDATION_ERROR", 400, "usage.images is required");
+  }
+  const organizationId =
+    row.organizationId === undefined || row.organizationId === null
+      ? null
+      : requiredString(row, "organizationId");
+  return {
+    idempotencyKey: requiredString(row, "idempotencyKey"),
+    productCode: requiredString(row, "productCode"),
+    subjectId: requiredString(row, "subjectId"),
+    organizationId,
+    capability: requiredString(row, "capability"),
+    providerType: requiredString(row, "providerType"),
+    model: requiredString(row, "model"),
+    usage: { images },
+  };
 }
 
 function parseOwner(value: unknown): { kind: OwnerKind; id: string } {

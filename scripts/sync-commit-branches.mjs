@@ -16,6 +16,7 @@
  *   node scripts/sync-commit-branches.mjs
  *   node scripts/sync-commit-branches.mjs --dry-run
  *   node scripts/sync-commit-branches.mjs --dry-run --only=VistaCast/desktop
+ *   node scripts/sync-commit-branches.mjs --backup-main-tag=backup/pre-creem-2026-12-13
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -24,6 +25,9 @@ import { metaRoot, workspaceRoot } from "./lib/workspace.mjs";
 
 const DRY = process.argv.includes("--dry-run");
 const ONLY = (process.argv.find((a) => a.startsWith("--only=")) || "").slice("--only=".length);
+const BACKUP_MAIN_TAG = (process.argv.find((a) => a.startsWith("--backup-main-tag=")) || "").slice(
+  "--backup-main-tag=".length,
+);
 const DEV = "dev";
 const MAIN = "main";
 
@@ -434,11 +438,58 @@ function foldCurrentIntoDev(repoPath) {
   return "ok";
 }
 
+function tagRemoteMainBackup(repoPath) {
+  if (!BACKUP_MAIN_TAG) return;
+  if (!hasRef(repoPath, "origin/" + MAIN)) {
+    console.log(`  skip backup tag: no origin/${MAIN}`);
+    return;
+  }
+  const mainSha = run("git rev-parse origin/" + MAIN, repoPath).out;
+  if (!mainSha) return;
+  const remoteTag = run(
+    `git ls-remote --tags origin refs/tags/${BACKUP_MAIN_TAG}`,
+    repoPath,
+    { allowFail: true, readOnly: true },
+  ).out.trim();
+  if (remoteTag) {
+    console.log(`  backup tag ${BACKUP_MAIN_TAG} already on origin`);
+    return;
+  }
+  const localHas = run(`git rev-parse refs/tags/${BACKUP_MAIN_TAG}`, repoPath, {
+    allowFail: true,
+    readOnly: true,
+  }).out;
+  if (DRY) {
+    console.log(`  [dry-run] tag origin/${MAIN}@${mainSha.slice(0, 7)} as ${BACKUP_MAIN_TAG}`);
+    return;
+  }
+  if (!localHas) {
+    run(
+      `git tag -a ${BACKUP_MAIN_TAG} ${mainSha} -m "backup: origin/${MAIN} before dev→${MAIN} sync"`,
+      repoPath,
+    );
+  }
+  const pushTag = run(`git push origin refs/tags/${BACKUP_MAIN_TAG}`, repoPath, {
+    allowFail: true,
+  });
+  if (!pushTag.ok) {
+    errors.push({
+      label: rel(repoPath),
+      reason: `push tag ${BACKUP_MAIN_TAG} failed: ${pushTag.out}`,
+    });
+    console.log(`  ERR backup tag: ${pushTag.out.split("\n")[0]}`);
+  } else {
+    console.log(`  tagged origin/${MAIN}@${mainSha.slice(0, 7)} → ${BACKUP_MAIN_TAG}`);
+  }
+}
+
 function syncMainFromDev(repoPath) {
   if (!hasRef(repoPath, "origin/" + MAIN) && !hasRef(repoPath, "refs/heads/" + MAIN)) {
     console.log(`  no ${MAIN} branch — skip ${MAIN} sync (will still push ${DEV})`);
   }
   if (unmergedFiles(repoPath).length > 0) return "conflict";
+
+  tagRemoteMainBackup(repoPath);
 
   run(`git branch --set-upstream-to=origin/${DEV} ${DEV}`, repoPath, { allowFail: true });
 

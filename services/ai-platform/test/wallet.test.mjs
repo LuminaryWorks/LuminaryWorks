@@ -872,6 +872,86 @@ describe("ai platform wallet and credential scope", { concurrency: 1 }, () => {
     assert.equal(holds.length, 3);
     assert.equal(holds.every((row) => row.status === "settled" && Number(row.settled_micro) > 0), true);
   });
+
+  test("internal usage charge settles a non-model unit once and respects product restriction", async () => {
+    const { WalletService } = await import("../dist/wallet/wallet.service.js");
+    const wallet = app.get(WalletService);
+    await wallet.publishRateCard({
+      id: "fixture",
+      version: 3,
+      effectiveFrom: new Date(),
+      lines: [
+        line("chat.text", "1k_input_tokens"),
+        line("chat.text", "1k_output_tokens"),
+        line("stt", "audio_second_in"),
+        line("tts", "audio_second_out"),
+        {
+          capability: "vision.verify",
+          providerType: "vistacast",
+          model: "cloud-bridge",
+          unit: "image",
+          upstreamCostMicroUsd: 0n,
+          markupBps: 0,
+          fixedFeeMicro: 5_000_000n,
+        },
+      ],
+    });
+    await wallet.grantCredits({
+      ...grantInput("user", "cast-user", 12_000_000n, "cast-grant"),
+      restrictProductCodes: ["vistacast"],
+    });
+    const body = {
+      idempotencyKey: "cast-verify-1",
+      productCode: "vistacast",
+      subjectId: "cast-user",
+      organizationId: null,
+      capability: "vision.verify",
+      providerType: "vistacast",
+      model: "cloud-bridge",
+      usage: { images: 1 },
+    };
+
+    const denied = await hit("POST", "/v1/internal/usage/charge", { headers: service(KEY_A), body });
+    assert.equal(denied.status, 403);
+
+    const first = await hit("POST", "/v1/internal/usage/charge", { headers: service(KEY_INTERNAL), body });
+    assert.equal(first.status, 200, first.text);
+    assert.equal(first.json.chargedMicro, 5_000_000);
+    assert.equal(first.json.idempotent, false);
+
+    const replay = await hit("POST", "/v1/internal/usage/charge", { headers: service(KEY_INTERNAL), body });
+    assert.equal(replay.status, 200, replay.text);
+    assert.equal(replay.json.idempotent, true);
+
+    const ensured = await wallet.ensureWallet("user", "cast-user");
+    const recon = await wallet.reconciliation(ensured.walletId);
+    assert.equal(recon.remainingMicro, 7_000_000n);
+
+    const other = await hit("POST", "/v1/internal/usage/charge", {
+      headers: service(KEY_INTERNAL),
+      body: { ...body, idempotencyKey: "cast-verify-other", productCode: "dataluminary" },
+    });
+    assert.equal(other.status, 402);
+    assert.equal(other.json.error.code, "INSUFFICIENT_CREDITS");
+
+    const second = await hit("POST", "/v1/internal/usage/charge", {
+      headers: service(KEY_INTERNAL),
+      body: { ...body, idempotencyKey: "cast-verify-2" },
+    });
+    assert.equal(second.status, 200, second.text);
+    const empty = await hit("POST", "/v1/internal/usage/charge", {
+      headers: service(KEY_INTERNAL),
+      body: { ...body, idempotencyKey: "cast-verify-3" },
+    });
+    assert.equal(empty.status, 402);
+    assert.equal(empty.json.error.code, "INSUFFICIENT_CREDITS");
+
+    const invalid = await hit("POST", "/v1/internal/usage/charge", {
+      headers: service(KEY_INTERNAL),
+      body: { ...body, idempotencyKey: "cast-verify-bad", usage: {} },
+    });
+    assert.equal(invalid.status, 400);
+  });
 });
 
 function line(capability, unit) {

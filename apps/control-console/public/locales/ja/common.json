@@ -227,7 +227,8 @@
       "privateKey": "署名鍵（任意、返金用）",
       "polarProductId": "商品 UUID",
       "priceId": "価格 id（pri_…）",
-      "productIdBySkuJson": "SKU → Creem 商品マップ（JSON）"
+      "productIdBySkuJson": "SKU → Creem 商品マップ（JSON）",
+      "creditPackProductId": "AI クレジットパック用 Creem 商品（prod_…）"
     },
     "capabilities": {
       "checkout": "チェックアウト",

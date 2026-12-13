@@ -227,7 +227,8 @@
       "privateKey": "Ondertekeningssleutel (optioneel, voor terugbetaling)",
       "polarProductId": "Product-UUID",
       "priceId": "Prijs-id (pri_…)",
-      "productIdBySkuJson": "SKU → Creem-productkaart (JSON)"
+      "productIdBySkuJson": "SKU → Creem-productkaart (JSON)",
+      "creditPackProductId": "Creem-product voor AI-creditpacks (prod_…)"
     },
     "capabilities": {
       "checkout": "Afrekenen",

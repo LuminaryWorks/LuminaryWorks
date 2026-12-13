@@ -227,7 +227,8 @@
       "privateKey": "Clé de signature (facultatif, pour les remboursements)",
       "polarProductId": "UUID du produit",
       "priceId": "Id de prix (pri_…)",
-      "productIdBySkuJson": "Carte SKU → produit Creem (JSON)"
+      "productIdBySkuJson": "Carte SKU → produit Creem (JSON)",
+      "creditPackProductId": "Produit Creem pour les packs de crédits IA (prod_…)"
     },
     "capabilities": {
       "checkout": "Vérifier",

@@ -227,7 +227,8 @@
       "privateKey": "Signing key (optional, for refunds)",
       "polarProductId": "Product UUID",
       "priceId": "Price id (pri_…)",
-      "productIdBySkuJson": "SKU → Creem product map (JSON)"
+      "productIdBySkuJson": "SKU → Creem product map (JSON)",
+      "creditPackProductId": "Creem product for AI credit packs (prod_…)"
     },
     "capabilities": {
       "checkout": "Checkout",

@@ -84,6 +84,7 @@ LuminaryWorks/                  # 本仓：叙事 + 标准 + 编排脚本
 | `services/entitlement`                                | 中央订阅/权益服务（NestJS + PostgreSQL；见 `pnpm ent:*`）                                                    |
 | `apps/control-console`                                | 业务超管控制台（非 Logto Admin；见 `pnpm console:dev` → `:3050`，线上 `console.luminaryworks.dev`）             |
 | `apps/account-center`                                 | 终端用户账户中心（资料、订阅、AI 钱包、BYOK；见 `pnpm acc:dev` → `:3060`）                                          |
+| `services/account`                                    | 跨产品账号数据面（资料扩展、消息、社交、邀请、通知偏好；见 `pnpm account:dev` → `:3070`）                              |
 | `@luminaryworks/entitlement-client`                   | 产品侧客户端；测试/CI 用 npmjs 公开包（`^0.2.0`）。改 shared 源码后先发版，或本机 `pnpm.overrides` + `pnpm ent:client:sync` |
 
 

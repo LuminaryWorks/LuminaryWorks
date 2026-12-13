@@ -32,6 +32,7 @@
 | EMQX / ThingsBoard | — | — | — | — | ✅ | **私有** | syncrobrain | — |
 | media-platform | — | ✅ | — | 复用? | 摄像头 | **候选** | 评估 P3 | — |
 | Notify（Email） | ✅ 接入中 | 分散 | 分散 | 分散 | 分散 | **共享包 + 认证邮件服务** | `shared/notification`、`services/notification` | 报表走共享包 SMTP；认证信走 Notification Service |
+| 账号资料扩展 / 站内消息 / 关注拉黑 / 邀请 / 通知偏好 | — | 接入中 | — | — | — | **共享服务** | `services/account` | 产品 BFF 代调用；IdP 仍管密码。见 [account-service.md](./account-service.md) |
 | File | 分散 | 分散 | 分散 | 分散 | 分散 | **共享契约** | 自建 MinIO 兼容（Hosted：AIStor Free 单节点）；禁止公有云 S3/R2 | 见 [decisions/2026-09-storage-doris-payment.md](./decisions/2026-09-storage-doris-payment.md) |
 | 订阅 / 权益（Trial·Pro·Ultra·企业·License） | 待接入 | 本地 memberTier 等 | **接入中：无 Trial；双身份客户端 + membership/402** | 会员与点数包可售 / 无 Trial | 会员与点数包可售 / 无 Trial | **共享服务** | `services/entitlement` + `shared/entitlement-client` | LW-ENT |
 | 资源 ACL（Casbin） | ✅ / 规划 | ✅ / 规划 | 规划 | 规划 | 规划 | **产品私有** | 各产品 PermissionService | 与 IAM 规范一致 |

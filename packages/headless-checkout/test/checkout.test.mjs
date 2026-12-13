@@ -55,3 +55,29 @@ test("maps redirect, cancellation, and payment errors without storing secrets", 
   assert.equal(mapPaymentError("PAYMENT_PRICE_MISMATCH"), "PAYMENT_PRICE_MISMATCH");
   assert.equal(mapPaymentError("sk_live_secret"), "UNKNOWN");
 });
+
+test("reads nested payment/attempt checkout fields from Entitlement pay responses", () => {
+  const nestedPayment = nextCheckoutAction(
+    {
+      order: { id: "ord_1", status: "pending_payment" },
+      payment: { checkoutUrl: "https://creem.example/c_1", status: "pending" },
+    },
+    "ord_1",
+  );
+  assert.equal(nestedPayment.kind, "redirect");
+  if (nestedPayment.kind === "redirect") {
+    assert.equal(nestedPayment.url, "https://creem.example/c_1");
+  }
+
+  const nestedAttempt = nextCheckoutAction(
+    {
+      order: { id: "ord_2", status: "pending_payment" },
+      attempt: { qrPayload: "weixin://pay/abc" },
+    },
+    "ord_2",
+  );
+  assert.equal(nestedAttempt.kind, "qr");
+  if (nestedAttempt.kind === "qr") {
+    assert.equal(nestedAttempt.qrPayload, "weixin://pay/abc");
+  }
+});
