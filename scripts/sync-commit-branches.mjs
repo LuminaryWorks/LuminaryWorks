@@ -455,21 +455,27 @@ function tagRemoteMainBackup(repoPath) {
     console.log(`  backup tag ${BACKUP_MAIN_TAG} already on origin`);
     return;
   }
-  const localHas = run(`git rev-parse refs/tags/${BACKUP_MAIN_TAG}`, repoPath, {
+  const localTag = run(`git rev-parse "refs/tags/${BACKUP_MAIN_TAG}"`, repoPath, {
     allowFail: true,
     readOnly: true,
-  }).out;
+  });
   if (DRY) {
     console.log(`  [dry-run] tag origin/${MAIN}@${mainSha.slice(0, 7)} as ${BACKUP_MAIN_TAG}`);
     return;
   }
-  if (!localHas) {
-    run(
-      `git tag -a ${BACKUP_MAIN_TAG} ${mainSha} -m "backup: origin/${MAIN} before dev→${MAIN} sync"`,
-      repoPath,
-    );
+  if (!localTag.ok) {
+    const tagCmd = `git tag -a "${BACKUP_MAIN_TAG}" ${mainSha} -m "backup: origin/${MAIN} before dev→${MAIN} sync"`;
+    const created = run(tagCmd, repoPath, { allowFail: true });
+    if (!created.ok) {
+      errors.push({
+        label: rel(repoPath),
+        reason: `create tag ${BACKUP_MAIN_TAG} failed: ${created.out}`,
+      });
+      console.log(`  ERR backup tag create: ${created.out.split("\n")[0]}`);
+      return;
+    }
   }
-  const pushTag = run(`git push origin refs/tags/${BACKUP_MAIN_TAG}`, repoPath, {
+  const pushTag = run(`git push origin "refs/tags/${BACKUP_MAIN_TAG}"`, repoPath, {
     allowFail: true,
   });
   if (!pushTag.ok) {
