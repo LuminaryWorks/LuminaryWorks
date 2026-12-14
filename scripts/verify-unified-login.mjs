@@ -512,10 +512,21 @@ for (const spec of productCases) {
   }
 }
 
+async function launchBrowser(chromium) {
+  const opts = { headless: !argv.has("--headed") };
+  const channel = process.env.PLAYWRIGHT_CHANNEL || (process.platform === "darwin" ? "chrome" : "");
+  if (channel) {
+    try {
+      return await chromium.launch({ ...opts, channel });
+    } catch {
+      /* bundled Chromium or explicit channel fallback */
+    }
+  }
+  return chromium.launch(opts);
+}
+
 const onlineCount = productCases.length - preflightResults.size;
-const browser = onlineCount
-  ? await (await loadChromium()).launch({ headless: !argv.has("--headed") })
-  : null;
+const browser = onlineCount ? await launchBrowser(await loadChromium()) : null;
 try {
   for (const spec of productCases) {
     console.log(`\n▶ ${spec.product} / ${spec.surface}\n  ${spec.url}`);

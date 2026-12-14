@@ -28,7 +28,7 @@
     "cp:down": "docker compose --env-file deploy/env/control-plane.env -f deploy/compose/control-plane.yaml down",
     "cp:config": "docker compose --env-file deploy/env/control-plane.env -f deploy/compose/control-plane.yaml config",
     "ai:sync-lab-env": "node scripts/sync-lab-ai-product-env.mjs",
-    "ai:dev": "pnpm --dir services/ai-platform start:dev",
+    "ai:dev": "pnpm --dir services/ai-platform run start:dev",
     "id:probe": "node identity/scripts/probe-readiness.mjs",
     "id:brand": "node identity/scripts/ensure-admin-console-branding.mjs",
     "test:contracts": "node --test scripts/lib/*.test.mjs",
@@ -90,7 +90,6 @@
     "ent:client:sync": "node scripts/sync-entitlement-client.mjs",
     "ent:client:build": "pnpm --dir shared/packages/entitlement-client run build",
     "ai:client:build": "pnpm --dir shared/packages/ai-client run build",
-    "ai:dev": "pnpm --dir services/ai-platform run start:dev",
     "account:install": "pnpm --dir services/account install",
     "account:dev": "pnpm --dir services/account start:dev",
     "account:test": "pnpm --dir services/account test",
@@ -114,5 +113,8 @@
   "engines": {
     "node": ">=24.0.0",
     "pnpm": ">=11"
+  },
+  "devDependencies": {
+    "playwright": "1.49.1"
   }
 }
